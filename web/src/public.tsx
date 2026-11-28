@@ -1,7 +1,7 @@
 // Public surfaces (spec section 29, SAS-003, ONB-001, ONB-002, ONB-007, SUI-001, DEC-088): the product page, approved plans and the
 // signup flow with provisioning progress. Nothing here decides access: the server validates the identity, the plan and every limit,
 // and the screen shows its answer. No price is shown unless the server marks it approved for display (section 28).
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ApiError, describe, request, selectTenant, type Failure } from "./api";
 import { config, createAccount, currentSession, signIn } from "./auth";
 import { Brand, HeroArt, Icon } from "./brand";
@@ -60,13 +60,28 @@ function money(m: Amount): string {
   return `${m.currency} ${(m.minorUnits / 10 ** m.exponent).toFixed(m.exponent).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
 }
 
+/** Set on the product page, where "Start a workspace" opens the signup dialog in place; elsewhere the link goes to /signup. */
+const OpenSignup = createContext<((plan?: string) => void) | null>(null);
+
+/** A "Start a workspace" link: a real link to /signup (it works from other pages and in a new tab), opened in place on the product page. */
+function SignupLink({ plan, className, children }: { plan?: string; className?: string; children: ReactNode }) {
+  const open = useContext(OpenSignup);
+  const href = plan ? `/signup?plan=${encodeURIComponent(plan)}` : "/signup";
+  const click = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!open || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    open(plan);
+  };
+  return <a className={className} href={href} onClick={click}>{children}</a>;
+}
+
 function PublicHeader() {
   return (
     <header className="public-header">
       <Brand href="/" />
       <nav aria-label="Public">
         <a href="/plans">Plans</a>
-        <a href="/signup">Start a workspace</a>
+        <SignupLink>Start a workspace</SignupLink>
       </nav>
       <span className="spacer" />
       <span className="header-actions">
@@ -86,10 +101,30 @@ function PublicFooter() {
   );
 }
 
-/** Product page (section 29): what the product does for general and medical stock, with no invented claims or badges. */
+/**
+ * Product page (section 29): what the product does for general and medical stock, with no invented claims or badges. Signup opens as a
+ * dialog over it; /signup (the address sign-in returns to) shows the page with the dialog already open.
+ */
 export function Landing() {
+  const [signup, setSignup] = useState(() => location.pathname === "/signup");
+  // Back and forward move between the page and the open dialog.
+  useEffect(() => {
+    const sync = () => setSignup(location.pathname === "/signup");
+    addEventListener("popstate", sync);
+    return () => removeEventListener("popstate", sync);
+  }, []);
+  const open = useCallback((plan?: string) => {
+    history.pushState(null, "", plan ? `/signup?plan=${encodeURIComponent(plan)}` : "/signup");
+    setSignup(true);
+  }, []);
+  const close = useCallback(() => {
+    // Signed in, "/" is the workspace rather than this page, so go there; signed out, stay on the product page.
+    if (currentSession()) { location.assign("/"); return; }
+    history.replaceState(null, "", "/");
+    setSignup(false);
+  }, []);
   return (
-    <>
+    <OpenSignup.Provider value={open}>
       <PublicHeader />
       <main className="public">
         <section aria-labelledby="hero" className="hero">
@@ -98,7 +133,7 @@ export function Landing() {
             <h1 id="hero">Stock you can account for</h1>
             <p className="lead">TrustedInventory records every receipt, move, pick and dispatch in an append-only ledger, so on-hand quantities can always be
               traced back to the documents that changed them.</p>
-            <p className="cta"><a className="button large" href="/signup">Start a workspace</a> <a className="button secondary large" href="/plans">Compare plans</a></p>
+            <p className="cta"><SignupLink className="button large">Start a workspace</SignupLink> <a className="button secondary large" href="/plans">Compare plans</a></p>
             <ul className="assurances">
               <li>Append-only stock ledger</li>
               <li>Second-person approvals</li>
@@ -144,11 +179,12 @@ export function Landing() {
             <li><strong>Add products and locations</strong><span>Import products from a CSV file, or try sample data first.</span></li>
             <li><strong>Receive your first delivery</strong><span>Scan it in, put it away and watch the ledger build up.</span></li>
           </ol>
-          <p className="cta"><a className="button large" href="/signup">Start a workspace</a></p>
+          <p className="cta"><SignupLink className="button large">Start a workspace</SignupLink></p>
         </section>
+        {signup && <SignupDialog onClose={close} />}
       </main>
       <PublicFooter />
-    </>
+    </OpenSignup.Provider>
   );
 }
 
@@ -232,7 +268,7 @@ export function PublicPlans() {
             : !plans ? <p role="status" className="muted center">Loading plans…</p>
             : plans.length === 0 ? <Empty>No plan is published yet.</Empty>
             : <div className="cards plan-grid">{[...plans].sort((a, b) => planSize(a) - planSize(b)).map((p) => (
-                <PlanCard key={p.id} plan={p}><a className="button large" href={`/signup?plan=${p.id}`}>Start with {p.name}</a></PlanCard>
+                <PlanCard key={p.id} plan={p}><SignupLink className="button large" plan={p.id}>Start with {p.name}</SignupLink></PlanCard>
               ))}</div>}
           <p className="plans-help muted">Not sure which plan fits? Start small: you can change plan from Billing inside your workspace.</p>
         </section>
@@ -243,24 +279,31 @@ export function PublicPlans() {
 }
 
 /**
- * Signup (ONB-001, ONB-002, ONB-007): business details, plan, terms acceptance and a duplicate-safe submission (one Idempotency-Key per
- * attempt, reused on retry), then provisioning progress polled from the server. The owner is always the signed-in identity.
+ * Signup (ONB-001, ONB-002, ONB-007) in a modal dialog over the product page: business details, plan, terms acceptance and a
+ * duplicate-safe submission (one Idempotency-Key per attempt, reused on retry), then provisioning progress polled from the server. The
+ * owner is always the signed-in identity. Closing keeps a started setup: its job is remembered and shows again when the dialog reopens.
  */
-export function Signup() {
+function SignupDialog({ onClose }: { onClose: () => void }) {
   const session = currentSession();
   const [job, setJob] = useState<string | null>(() => { try { return sessionStorage.getItem(JOB_KEY); } catch { return null; } });
+  const ref = useRef<HTMLDialogElement>(null);
+  // showModal keeps focus in the dialog, makes the page behind inert and closes on Escape (the "close" event below). No cleanup: closing
+  // here would fire "close" and end the signup on a re-run of the effect; removing the element takes the dialog out of the top layer.
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
   return (
-    <>
-      <PublicHeader />
-      <main className="public">
-        <section aria-labelledby="signup" className="page-intro narrow">
-          <h1 id="signup">Start a workspace</h1>
-          {!session ? <SignedOut /> : job ? <Provisioning jobId={job} onRestart={() => { try { sessionStorage.removeItem(JOB_KEY); } catch { /* hint only */ } setJob(null); }} />
-            : <SignupForm onAccepted={(a) => { try { sessionStorage.setItem(JOB_KEY, a.provisioningJobId); } catch { /* hint only */ } setJob(a.provisioningJobId); }} />}
-        </section>
-      </main>
-      <PublicFooter />
-    </>
+    <dialog ref={ref} className="signup-dialog" aria-labelledby="signup" onClose={onClose}>
+      <div className="dialog-head">
+        <h2 id="signup">Start a workspace</h2>
+        <button type="button" className="secondary dialog-close" aria-label="Close" onClick={() => ref.current?.close()}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+      {!session ? <SignedOut /> : job ? <Provisioning jobId={job} onRestart={() => { try { sessionStorage.removeItem(JOB_KEY); } catch { /* hint only */ } setJob(null); }} />
+        : <SignupForm onAccepted={(a) => { try { sessionStorage.setItem(JOB_KEY, a.provisioningJobId); } catch { /* hint only */ } setJob(a.provisioningJobId); }} />}
+    </dialog>
   );
 }
 

@@ -319,3 +319,19 @@ main.signin { display: grid; place-items: center; min-height: 80vh; padding-top:
   *, *::before, *::after { transition: none !important; }
   .feature:hover { transform: none; }
 }
+
+/* Signup dialog over the product page (DEC-109): compact, scrolls inside itself, full width less a gutter on phones. */
+.signup-dialog { width: min(36rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--panel); color: var(--fg); box-shadow: var(--shadow-lift); overflow: auto; }
+.signup-dialog::backdrop { background: rgb(15 42 67 / 45%); }
+.signup-dialog .dialog-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.9rem 1rem 0.6rem 1.25rem; background: var(--panel); border-bottom: 1px solid var(--line); }
+.signup-dialog .dialog-head h2 { margin: 0; font-size: 1.3rem; }
+.signup-dialog .dialog-close { width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+/* The dialog is the card: its contents drop their own panel frame. */
+.signup-dialog > .panel { margin: 0; border: 0; border-radius: 0; box-shadow: none; padding: 1rem 1.25rem 1.25rem; }
+.signup-dialog > .panel > p:first-child { margin-top: 0; }
+@media (max-width: 480px) {
+  .signup-dialog .dialog-head { padding-left: 1rem; }
+  .signup-dialog > .panel { padding: 0.9rem 1rem 1.1rem; }
+}

@@ -2149,3 +2149,18 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   and a `.env` of synthetic secrets, and stay manual evidence. The workflow uses no secrets and has read-only repository access.
 - **Pinning:** actions use exact version tags; packages stay locked by `packages.lock.json` and `package-lock.json`. A passing run
   is build evidence, not proof that requirements are met (AGENTS.md, Progress reports).
+
+## DEC-109 Signup opens as a dialog on the product page (M6, UI-002, SUI-001, DEC-088)
+- **Status:** Adopted (owner request, 28 Nov 2026: too much white space above the signup page; make it a popup on the home page).
+- **What:** "Start a workspace" opens a modal dialog (native `<dialog>`, `showModal`) over the product page instead of a separate page.
+  The dialog holds the same three states as before: the signed-out choice (create account or sign in), the business details form and
+  provisioning progress. `/signup` and `/signup?plan=<id>` still exist: they show the product page with the dialog open, so the plan
+  links, the sign-in return address and the workspace chooser's "Create another workspace" keep working. Opening from the product page
+  changes the address to `/signup` without reloading; Back, Escape and the close button close it. Signed in, closing goes to `/`
+  (the workspace).
+- **Kept:** nothing server-side changes; the form, its checks, the idempotency key and the provisioning poll are the same code. A started
+  setup survives closing the dialog (its job id stays in session storage) and shows again when the dialog reopens.
+- **Evidence (28 Nov 2026):** screenshots at 390 px and 1280 px; axe WCAG A and AA rules pass on the open dialog at both widths; focus moves
+  into the dialog; AT-UI-10 (public-signup.spec.ts) and AT-UI-18 (create-account.spec.ts) pass at handheld and desktop widths against the
+  rebuilt Compose web container. AT-UI-10 handheld failed twice on the identity provider's sign-in page before passing (the open DEC-087
+  sign-in issue, not this change).
