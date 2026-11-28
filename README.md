@@ -118,7 +118,7 @@ Building the images is memory-heavy. If Docker stops the build for low memory, c
 |---------|-----|
 | API | http://localhost:8081 (`/health/ready`, `/api/v1/...`) |
 | API contract (Swagger UI, Development only, DEC-103) | http://localhost:8081/swagger (Authorize signs in with a development user) |
-| Keycloak | http://localhost:8080 (realm `trustedinventory`; **Create account** on the web app registers a new user, DEC-106) |
+| Keycloak | http://localhost:8080 (realm `trustedinventory`; **Create account** on the web app registers a new user, DEC-106; pages use the app's look, theme in `deploy/keycloak/themes`, DEC-108) |
 | Mail simulator (Mailpit, development only) | http://localhost:8025 (email verification links for new accounts; nothing is sent out) |
 | Web | http://localhost:5173 (light-blue theme, DEC-104) |
 | PostgreSQL | localhost:55432 |

@@ -2,6 +2,8 @@
     "realm":  "trustedinventory",
     "enabled":  true,
     "sslRequired":  "external",
+    "displayName":  "TrustedInventory",
+    "loginTheme":  "trustedinventory",
     "registrationAllowed":  true,
     "verifyEmail":  true,
     "loginWithEmailAllowed":  true,

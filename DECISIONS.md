@@ -2150,6 +2150,22 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
 - **Pinning:** actions use exact version tags; packages stay locked by `packages.lock.json` and `package-lock.json`. A passing run
   is build evidence, not proof that requirements are met (AGENTS.md, Progress reports).
 
+## DEC-108 Sign-in and create-account pages in the web app's look (M6, UI-002, DEC-104, DEC-106)
+- **Status:** Adopted (owner request, 28 Nov 2026: the create-account page "does not look good").
+- **What:** a Keycloak login theme, `deploy/keycloak/themes/trustedinventory` (parent `keycloak.v2`), selected by the realm's
+  `loginTheme` and mounted read-only into the Keycloak container. It replaces the dark stock background with the web app's
+  light-blue gradient, shows the app logo and name, and gives the card, fields, buttons, links, error messages and the
+  authenticator set-up page the app's colours, font, rounded corners and 44-48 px touch targets. Every field with an error gets a red
+  outline. The realm's display name is now `TrustedInventory`. Wording: "Create your account", "Create account", "Sign in", "Already
+  have an account? Sign in", "New to TrustedInventory? Create account", "Set up your authenticator app", "Confirm your email address".
+- **Kept:** Keycloak's templates, field names and element ids are unchanged (CSS, an image and message text only), so Keycloak
+  upgrades stay simple and the browser tests need no changes. Dark mode is off, as in the web app. The email theme is unchanged.
+- **Evidence (28 Nov 2026):** screenshots at handheld (390 px) and desktop widths of sign-in, create account (empty and with errors)
+  and authenticator set-up; axe WCAG A and AA rules pass on sign-in, create account and create account with errors at both widths;
+  AT-UI-18 (both widths), AT-UI-10 and AT-UI-04 (desktop) pass.
+- **Applying it:** `docker compose up -d --force-recreate keycloak` (the realm is imported only when the container is created).
+  Theme edits show on reload, since `start-dev` does not cache themes. A production identity provider needs its own branding (D02).
+
 ## DEC-109 Signup opens as a dialog on the product page (M6, UI-002, SUI-001, DEC-088)
 - **Status:** Adopted (owner request, 28 Nov 2026: too much white space above the signup page; make it a popup on the home page).
 - **What:** "Start a workspace" opens a modal dialog (native `<dialog>`, `showModal`) over the product page instead of a separate page.
@@ -2164,3 +2180,16 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   into the dialog; AT-UI-10 (public-signup.spec.ts) and AT-UI-18 (create-account.spec.ts) pass at handheld and desktop widths against the
   rebuilt Compose web container. AT-UI-10 handheld failed twice on the identity provider's sign-in page before passing (the open DEC-087
   sign-in issue, not this change).
+
+## DEC-110 Navbar "Create account" opens the signup dialog; less space above the identity provider's form (M6, UI-002, DEC-106, DEC-108, DEC-109)
+- **Status:** Adopted (owner request, 28 Nov 2026: the navbar's "Create account" should open the signup page as a popup).
+- **What:** the public header's "Create account" opens the DEC-109 signup dialog on the product page (from the plans page it goes to
+  `/signup`, which opens the same dialog). The dialog's "Create account" continues to the identity provider's registration page as
+  before. The login theme drops Keycloak's 64 px header margin, 48 px logo margin and most of the page's top padding, and sets the form's
+  field gap to 1 rem: the form title moves from 249 px to 117 px below the top on desktop and from 133 px to 97 px on a phone.
+- **Not done, and why:** the registration form itself is not framed inside the dialog. Keycloak's pages refuse framing by other origins
+  (`X-Frame-Options` and CSP `frame-ancestors`), which protects password entry from clickjacking and keeps the identity provider's address
+  visible; the owner chose to keep that control (AGT-003).
+- **Evidence (28 Nov 2026):** the navbar button opens the dialog from `/` and `/plans` at 390 px and 1280 px; axe WCAG A and AA rules pass
+  on the registration page at both widths; AT-UI-18 (create-account.spec.ts) and AT-UI-10 (public-signup.spec.ts) pass at handheld and
+  desktop widths against the rebuilt Compose web container.

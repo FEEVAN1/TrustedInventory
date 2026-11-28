@@ -76,6 +76,9 @@ function SignupLink({ plan, className, children }: { plan?: string; className?: 
 }
 
 function PublicHeader() {
+  const open = useContext(OpenSignup);
+  // "Create account" opens the signup dialog (DEC-110); the account form itself stays on the identity provider's own page.
+  const createAccountHere = () => { if (open) open(); else location.assign("/signup"); };
   return (
     <header className="public-header">
       <Brand href="/" />
@@ -86,7 +89,7 @@ function PublicHeader() {
       <span className="spacer" />
       <span className="header-actions">
         <button type="button" className="secondary" onClick={() => void signIn("/")}>Sign in</button>
-        <button type="button" onClick={() => void createAccount("/signup")}>Create account</button>
+        <button type="button" onClick={createAccountHere}>Create account</button>
       </span>
     </header>
   );
