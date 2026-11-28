@@ -2193,3 +2193,22 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
 - **Evidence (28 Nov 2026):** the navbar button opens the dialog from `/` and `/plans` at 390 px and 1280 px; axe WCAG A and AA rules pass
   on the registration page at both widths; AT-UI-18 (create-account.spec.ts) and AT-UI-10 (public-signup.spec.ts) pass at handheld and
   desktop widths against the rebuilt Compose web container.
+
+## DEC-111 Real email through Resend, opt-in (M6, AGT-004, DEC-106)
+- **Status:** Adopted (owner request, 28 Nov 2026: "wire up Resend for email sending").
+- **Conflict:** AGENTS.md rule 4 (AGT-004) keeps development and tests on simulated integrations; the owner wants real email. Resolution:
+  Mailpit stays the default for `docker compose up` and for every automated test (AT-UI-18 reads its verification link there, and real
+  mail to the tests' `example.invalid` addresses would bounce). Real email is a separate, explicit opt-in.
+- **What:** Keycloak is the only component that sends email (verification, password reset); the API sends none. The realm's
+  `smtpServer` now reads `TI_SMTP_*` placeholders. `docker-compose.yml` fills them with the Mailpit simulator; `docker-compose.resend.yml`
+  fills them with Resend's SMTP relay (`smtp.resend.com:465`, implicit TLS, user `resend`, password `RESEND_APIKEY`) and the sender from
+  `RESEND_FROM_ADDRESS`, `RESEND_FROM_NAME` and `RESEND_REPLYTO`. Keys live only in `.env` (placeholders in `.env.example`). No new
+  package or code: SMTP needs neither, and `RESEND_BASEADDRESS` (HTTP API) is not used.
+- **Use:** `docker compose -f docker-compose.yml -f docker-compose.resend.yml up -d --force-recreate keycloak`; back to Mailpit with
+  `docker compose up -d --force-recreate keycloak`. Recreating re-imports the realm and drops accounts created since (development only).
+- **Evidence (28 Nov 2026):** both compose configurations validate; Resend accepted an SMTP sign-in with the key (no message sent); with
+  the override, Keycloak's realm shows the Resend host, port, TLS, sender and a masked password; back on Mailpit, AT-UI-18 passes at
+  handheld and desktop widths. No real email was sent: the sender domain in `.env` (`trustedinventory.com.ng`) is not verified in the
+  Resend account (verified: `trusted.com.ng`, `anti-counterfeit.ng`), so Resend would reject it until it is verified or the sender changes.
+- **Sender (owner decision, 28 Nov 2026):** `trustedinventory.com.ng`. Outstanding: add and verify that domain in Resend (its DNS records)
+  before switching Keycloak to Resend; then confirm delivery with one account created to a real address.

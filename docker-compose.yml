@@ -69,6 +69,17 @@ services:
       # Substituted into the realm import; never stored in the repository.
       TI_DEV_USER_PASSWORD: ${TI_DEV_USER_PASSWORD:?set in .env}
       TI_DEV_OTP_SECRET: ${TI_DEV_OTP_SECRET:?set in .env}
+      # Outgoing mail (DEC-111): the Mailpit simulator by default, so nothing leaves this machine and the browser tests can read the
+      # verification links. docker-compose.resend.yml replaces these with Resend's SMTP relay for real email.
+      TI_SMTP_HOST: mailpit
+      TI_SMTP_PORT: "1025"
+      TI_SMTP_FROM: no-reply@trustedinventory.invalid
+      TI_SMTP_FROM_NAME: TrustedInventory (development, simulated mail)
+      TI_SMTP_REPLY_TO: ""
+      TI_SMTP_AUTH: "false"
+      TI_SMTP_USER: ""
+      TI_SMTP_PASSWORD: ""
+      TI_SMTP_SSL: "false"
     volumes:
       - ./deploy/keycloak:/opt/keycloak/data/import:ro
       # Login pages in the web app's look (DEC-108); start-dev does not cache themes, so edits show on reload.

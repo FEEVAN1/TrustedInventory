@@ -10,12 +10,15 @@
     "resetPasswordAllowed":  false,
     "passwordPolicy":  "length(12) and notUsername and notEmail",
     "smtpServer":  {
-                       "host":  "mailpit",
-                       "port":  "1025",
-                       "from":  "no-reply@trustedinventory.invalid",
-                       "fromDisplayName":  "TrustedInventory (development, simulated mail)",
-                       "auth":  "false",
-                       "ssl":  "false",
+                       "host":  "${TI_SMTP_HOST}",
+                       "port":  "${TI_SMTP_PORT}",
+                       "from":  "${TI_SMTP_FROM}",
+                       "fromDisplayName":  "${TI_SMTP_FROM_NAME}",
+                       "replyTo":  "${TI_SMTP_REPLY_TO}",
+                       "auth":  "${TI_SMTP_AUTH}",
+                       "user":  "${TI_SMTP_USER}",
+                       "password":  "${TI_SMTP_PASSWORD}",
+                       "ssl":  "${TI_SMTP_SSL}",
                        "starttls":  "false"
                    },
     "requiredActions":  [
