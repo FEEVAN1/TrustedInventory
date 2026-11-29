@@ -2238,4 +2238,9 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   (AT-UI-13), create-account (AT-UI-18), security-headers. Pass at handheld only: expiry-correction (AT-UI-12) and medical-return
   (AT-UI-14); their desktop runs timed out with 1.7 GB of memory free, not on an assertion. Not yet run with the loader: onboarding,
   plan-limits, platform, public-signup, recalls-traceability, receive-to-dispatch, returns-tasks, screens, transfers-counts.
-  Outstanding: those runs, on a machine with enough free memory.
+- **Evidence, full run (29 Nov 2026):** all 19 browser spec files pass at handheld and desktop against the Compose stack, one file and
+  width at a time: the nine above (onboarding, plan-limits, platform, public-signup, recalls-traceability AT-UI-08, receive-to-dispatch
+  AT-UI-01, returns-tasks AT-UI-07, screens AT-UI-02, transfers-counts AT-UI-06) and the desktop runs of expiry-correction and
+  medical-return. Two first attempts failed for reasons outside the loader and passed on rerun: medical-return desktop on a re-sign-in
+  token without MFA (REAUTH_REQUIRED, DEC-087), and recalls-traceability desktop when a 30-second wait took 23 minutes (the machine
+  paused). GitHub CI (build, unit, integration, contract, web) passes.
