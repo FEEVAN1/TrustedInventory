@@ -2212,3 +2212,30 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   Resend account (verified: `trusted.com.ng`, `anti-counterfeit.ng`), so Resend would reject it until it is verified or the sender changes.
 - **Sender (owner decision, 28 Nov 2026):** `trustedinventory.com.ng`. Outstanding: add and verify that domain in Resend (its DNS records)
   before switching Keycloak to Resend; then confirm delivery with one account created to a real address.
+
+## DEC-112 Busy flag and inventory loader on every load, submit and long-running step (M6, UI-001, UI-002)
+- **Status:** Adopted (owner request, 28 Nov 2026: a modal loading animation for every page load, form submit and processing step).
+- **What:** `web/src/busy.ts` records what the app is waiting for (load, save, upload, download, workspace creation, sign-in).
+  `request()` raises it for every API call, the rate-budget retry included; uploads, downloads, the public plan list and the redirect
+  to the identity provider raise it too. `BusyOverlay` (`web/src/loader.tsx`) shows it as a full-screen layer (a manual popover in the
+  top layer, above any open dialog; it takes every click, Escape is ignored) with an animated pallet of boxes, a scanner pass and a tick, a title naming the work ("Saving your changes…"),
+  decorative progress lines and an indeterminate bar. `index.html` shows the same animation until the app renders, which also covers
+  completing sign-in. Workspace setup and payment confirmation show the animation in place, since those screens already report progress.
+- **Timing:** the modal appears only after 150 ms, so quick answers do not flash it, and once shown stays at least 450 ms.
+- **Kept quiet, and why:** polls (workspace setup, payment confirmation) and reads started while a text field has focus (search as you
+  type, scanner lookups) do not open the modal. A modal takes the focus, so it would drop the next keystrokes or scans; writes always
+  show it. Server-side controls are unchanged: the loader blocks double clicks but each command still carries its Idempotency-Key.
+- **Not a modal dialog, and why:** the first version used `showModal()`, which makes the page behind inert. The browser tests showed that
+  text typed while it was open was silently lost (an invitation could not be revoked because its reason never reached the field). The
+  popover blocks clicks the same way but leaves focus and typing alone.
+- **Accessibility:** the modal's title is a status message; the artwork and rotating lines are hidden from screen readers;
+  `prefers-reduced-motion` shows a still stack and a gently pulsing bar. The styles are in `web/public/loader.css` because the site's
+  Content-Security-Policy refuses inline styles.
+- **Evidence (28-29 Nov 2026, partial; committed at the owner's instruction before the full run):** screenshots of the first-load
+  screen and the busy layer at 390 px and 1280 px; axe WCAG A and AA rules pass with the loader open. Browser suite against the rebuilt
+  Compose stack, pass at handheld and desktop: accessibility (AT-UI-03), administration (AT-UI-05), approvals (AT-UI-04),
+  billing-workspace (AT-UI-09; handheld passed on rerun after a DEC-087 token without MFA), closure (AT-UI-15), complimentary
+  (AT-UI-13), create-account (AT-UI-18), security-headers. Pass at handheld only: expiry-correction (AT-UI-12) and medical-return
+  (AT-UI-14); their desktop runs timed out with 1.7 GB of memory free, not on an assertion. Not yet run with the loader: onboarding,
+  plan-limits, platform, public-signup, recalls-traceability, receive-to-dispatch, returns-tasks, screens, transfers-counts.
+  Outstanding: those runs, on a machine with enough free memory.

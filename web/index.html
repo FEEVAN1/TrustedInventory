@@ -6,10 +6,29 @@
     <meta name="theme-color" content="#cfe6fb" />
     <meta name="description" content="TrustedInventory: stock you can account for, from receiving to dispatch." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- First-load screen (DEC-112), replaced when the app renders. A file, not inline styles: the site CSP refuses those. -->
+    <link rel="stylesheet" href="/loader.css" />
     <title>TrustedInventory</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="ti-boot">
+        <div class="ti-loader" role="status">
+          <svg class="ti-loader-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+            <ellipse class="ti-loader-shadow" cx="80" cy="110" rx="56" ry="5" />
+            <g class="ti-loader-pallet"><rect x="26" y="96" width="108" height="7" rx="2" /><rect x="32" y="103" width="12" height="5" rx="1" /><rect x="74" y="103" width="12" height="5" rx="1" /><rect x="116" y="103" width="12" height="5" rx="1" /></g>
+            <g class="ti-loader-box ti-loader-box1"><rect class="ti-loader-carton" x="38" y="68" width="36" height="28" rx="3" /><rect class="ti-loader-tape" x="53" y="68" width="6" height="28" /><rect class="ti-loader-label" x="42" y="83" width="10" height="9" rx="1" /><path class="ti-loader-code" d="M43.5 85v5M45.5 85v5M47 85v5M49.5 85v5" /></g>
+            <g class="ti-loader-box ti-loader-box2"><rect class="ti-loader-carton" x="86" y="68" width="36" height="28" rx="3" /><rect class="ti-loader-tape" x="101" y="68" width="6" height="28" /><rect class="ti-loader-label" x="90" y="83" width="10" height="9" rx="1" /><path class="ti-loader-code" d="M91.5 85v5M93.5 85v5M95 85v5M97.5 85v5" /></g>
+            <g class="ti-loader-box ti-loader-box3"><rect class="ti-loader-carton" x="62" y="40" width="36" height="28" rx="3" /><rect class="ti-loader-tape" x="77" y="40" width="6" height="28" /><rect class="ti-loader-label" x="66" y="55" width="10" height="9" rx="1" /><path class="ti-loader-code" d="M67.5 57v5M69.5 57v5M71 57v5M73.5 57v5" /></g>
+            <g class="ti-loader-beam"><rect x="22" y="36" width="116" height="3" rx="1.5" /><rect class="ti-loader-glow" x="22" y="30" width="116" height="9" rx="4" /></g>
+            <g class="ti-loader-tick"><circle cx="128" cy="34" r="11" /><path d="m122.5 34 3.8 3.8 7.2-7.4" /></g>
+          </svg>
+          <p class="ti-loader-title">Loading TrustedInventory…</p>
+          <p class="ti-loader-hint">Getting the shelves ready</p>
+          <span class="ti-loader-bar" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

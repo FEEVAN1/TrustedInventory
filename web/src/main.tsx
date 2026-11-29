@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState, type JSX } from "react";
 import { createRoot } from "react-dom/client";
 import { completeSignIn, currentSession, signOut } from "./auth";
+import { BusyOverlay } from "./loader";
 import { currentTenant, request, selectTenant } from "./api";
 import { Billing, CheckoutReturn, RestrictionBanner, Workspace, type MyMembership } from "./account";
 import { Audit, Exports, JobFailures, SettingsScreen, Team } from "./admin";
@@ -162,6 +163,7 @@ async function start() {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />
+      <BusyOverlay />
     </StrictMode>,
   );
 }

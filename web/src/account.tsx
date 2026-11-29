@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, currentTenant, request, type Failure } from "./api";
 import { Act, Field, list, money, downloadThroughLink, PagedList, Screen, usePaged, when, withReauth } from "./kit";
 import { Empty, FailureView, Loaded, useLoad } from "./ui";
+import { InventoryLoader } from "./loader";
 
 export interface MyMembership {
   membershipId: string; tenantId: string; tenantName: string; tenantSlug: string; accessMode: string; restrictionReasons: string[]; planCode: string | null; lifecycle: string;
@@ -210,7 +211,8 @@ export function CheckoutReturn() {
   const poll = useCallback(async () => {
     if (!id) return;
     try {
-      const [c, s] = await Promise.all([request<Checkout>(`/saas/checkout/${id}`), request<Subscription>("/saas/subscription")]);
+      // Polled every few seconds and shown in place below, so no modal loader (DEC-112).
+      const [c, s] = await Promise.all([request<Checkout>(`/saas/checkout/${id}`, { background: true }), request<Subscription>("/saas/subscription", { background: true })]);
       setCheckout(c);
       setSub(s);
       setFailure(null);
@@ -240,7 +242,7 @@ export function CheckoutReturn() {
                 <p>This is taking longer than usual. Nothing has been charged twice; you can check again or contact support with this reference: <code>{id}</code>.</p>
                 <button type="button" onClick={() => setAttempt(0)}>Check again</button>
               </>
-            ) : <p className="muted">Checking… ({attempt}/{limit})</p>}
+            ) : <><InventoryLoader title="Confirming your payment" detail="Waiting for the payment provider" /><p className="muted">Checking… ({attempt}/{limit})</p></>}
           </div>
         )}
     </Screen>

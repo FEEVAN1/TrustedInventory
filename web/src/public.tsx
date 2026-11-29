@@ -6,6 +6,8 @@ import { ApiError, describe, request, selectTenant, type Failure } from "./api";
 import { config, createAccount, currentSession, signIn } from "./auth";
 import { Brand, HeroArt, Icon } from "./brand";
 import { Empty, FailureView, useCommand } from "./ui";
+import { withBusy } from "./busy";
+import { InventoryLoader } from "./loader";
 
 interface Amount { currency: string; minorUnits: number; exponent: number }
 interface PublicPlan {
@@ -45,6 +47,10 @@ const planSize = (p: PublicPlan) => (p.limits.active_seats ?? 0) * 1e9 + (p.limi
 
 /** Reads a public route: no token, no tenant (listPlans is `security: []`). */
 async function publicGet<T>(path: string): Promise<T> {
+  return withBusy("load", () => publicFetch<T>(path));
+}
+
+async function publicFetch<T>(path: string): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${config.apiUrl}/api/v1${path}`, { headers: { Accept: "application/json" } });
@@ -333,7 +339,7 @@ function SignupForm({ onAccepted }: { onAccepted: (a: SignupAccepted) => void })
   const [accepted, setAccepted] = useState(false);
   useEffect(() => { if (!plan && plans && plans[0]) setPlan(plans[0].id); }, [plans, plan]);
   const run = useCallback((key: string) => request<SignupAccepted>("/saas/signup", {
-    tenant: false, idempotencyKey: key,
+    tenant: false, idempotencyKey: key, busy: "signup",
     body: { businessName, requestedSlug: slug, billingCountry: country, planVersionId: plan, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION },
   }), [businessName, slug, country, plan]);
   const [command, send] = useCommand(run, onAccepted);
@@ -389,7 +395,8 @@ function Provisioning({ jobId, onRestart }: { jobId: string; onRestart: () => vo
   useEffect(() => {
     if (job?.status === "Ready" || job?.status === "Failed" || attempt >= limit) return;
     const timer = window.setTimeout(() => {
-      request<ProvisioningJob>(`/saas/provisioning/${jobId}`, { tenant: false }).then(
+      // Polled and shown in place below, so no modal loader (DEC-112).
+      request<ProvisioningJob>(`/saas/provisioning/${jobId}`, { tenant: false, background: true }).then(
         (j) => { setJob(j); setFailure(null); },
         (e: unknown) => setFailure(e instanceof ApiError ? e.failure : { kind: "offline" }),
       ).finally(() => setAttempt((a) => a + 1));
@@ -417,7 +424,8 @@ function Provisioning({ jobId, onRestart }: { jobId: string; onRestart: () => vo
         </div>
       ) : (
         <>
-          <p role="status"><strong>Setting up your workspace…</strong> {job?.currentStep ? STEP_TEXT[job.currentStep] ?? job.currentStep : "Waiting to start"}</p>
+          {attempt < limit && <InventoryLoader title="Setting up your workspace" detail={job?.currentStep ? STEP_TEXT[job.currentStep] ?? job.currentStep : "Waiting to start"} />}
+          <p role="status" className="visually-hidden">Setting up your workspace… {job?.currentStep ? STEP_TEXT[job.currentStep] ?? job.currentStep : "Waiting to start"}</p>
           {failure && <FailureView failure={failure} />}
           {attempt >= limit && (
             <><p>This is taking longer than usual. Nothing is created twice; check again or contact support with reference <code>{jobId}</code>.</p>
