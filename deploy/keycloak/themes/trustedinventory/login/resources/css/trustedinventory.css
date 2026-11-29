@@ -39,64 +39,89 @@ body#keycloak-bg {
 .pf-v5-c-login { background: transparent; min-height: 100vh; padding: 2.5rem 1rem 3rem; align-items: flex-start; }
 .pf-v5-c-login__container { grid-template-columns: min(30rem, 100%); width: 100%; justify-content: center; }
 
-/* Header (DEC-113): the realm display name holds two links to the web app's home page, the logo and name, then "Back to home".
-   "Back to home" sits first, at the card's left edge, so every page (sign in, create account, authenticator, email verification)
-   has a visible way out. Selected by position, since Keycloak's sanitizer may drop class attributes. */
-#kc-header { padding: 0 0 1.5rem; }
+/* Header (DEC-113): the web app's public navbar. The realm display name holds its links: a.ti-brand (logo and name, home),
+   span.ti-nav (Plans, Start a workspace) and span.ti-actions (Sign in, Create account). Keycloak's sanitizer keeps these classes and
+   spans (it drops <nav>; the page's <header> is the banner landmark). Same colours, sizes and wrapping as .public-header in the app. */
+#kc-header {
+  /* Full width across the top, out of the card's narrow column. */
+  width: 100vw;
+  margin: 0 0 1.5rem calc(50% - 50vw);
+  padding: 0;
+}
 #kc-header-wrapper {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.6rem 0.75rem;
   width: 100%;
-  font-size: 1.35rem;
-  font-weight: 700;
+  margin: 0;
+  padding: 0.6rem max(1rem, calc((100% - 1200px) / 2 + 1rem));
+  background: linear-gradient(135deg, #e6f3fe 0%, #cfe6fb 100%);
+  border-bottom: 1px solid var(--ti-line);
+  font-size: 1rem;
+  font-weight: 400;
   text-transform: none;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   color: var(--ti-fg) !important;
 }
-#kc-header-wrapper > a:first-child {
+#kc-header-wrapper a { text-decoration: none; }
+#kc-header-wrapper .ti-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
   min-height: 44px;
   color: var(--ti-fg);
-  text-decoration: none;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
-#kc-header-wrapper > a:first-child::before {
+#kc-header-wrapper .ti-brand::before {
   content: "";
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   flex: none;
   background: url("../img/logo.svg") center / contain no-repeat;
 }
-#kc-header-wrapper > a:first-child:hover { color: var(--ti-accent-strong); }
-#kc-header-wrapper > a:last-child:not(:first-child) {
-  order: -1;
-  align-self: flex-start;
+#kc-header-wrapper .ti-nav { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+#kc-header-wrapper .ti-nav a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 0.85rem;
-  border: 1px solid #9cc6ea;
+  padding: 0.5rem 0.8rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 70%);
   color: var(--ti-accent-strong);
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-decoration: none;
+  font-weight: 500;
+  transition: background-color 0.15s;
 }
-#kc-header-wrapper > a:last-child:not(:first-child):hover { background: #fff; border-color: var(--ti-accent); }
+#kc-header-wrapper .ti-nav a:hover { background: rgb(255 255 255 / 65%); }
+#kc-header-wrapper .ti-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+#kc-header-wrapper .ti-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1px solid var(--ti-accent);
+  border-radius: 10px;
+  font-weight: 500;
+}
+#kc-header-wrapper .ti-actions .ti-secondary { background: #fff; color: var(--ti-accent-strong); border-color: #9cc6ea; }
+#kc-header-wrapper .ti-actions .ti-secondary:hover { background: var(--ti-accent-tint); border-color: var(--ti-accent); }
+#kc-header-wrapper .ti-actions .ti-primary { background: var(--ti-accent); color: #fff; }
+#kc-header-wrapper .ti-actions .ti-primary:hover { background: var(--ti-accent-strong); border-color: var(--ti-accent-strong); }
+/* Phones: logo and buttons first, the page links on their own row underneath (as in the app). */
+@media (max-width: 600px) {
+  #kc-header-wrapper { gap: 0.5rem; padding: 0.5rem 0.75rem; }
+  #kc-header-wrapper .ti-nav { order: 3; width: 100%; gap: 0.25rem; }
+  #kc-header-wrapper .ti-actions a { padding: 0 0.7rem; font-size: 0.92rem; }
+}
 /* Without the realm's HTML (a plain-text display name), the logo stays in front of the name. */
 #kc-header-wrapper:not(:has(a))::before {
   content: "";
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   flex: none;
   background: url("../img/logo.svg") center / contain no-repeat;
 }
-#kc-header-wrapper:not(:has(a)) { flex-direction: row; justify-content: center; gap: 0.6rem; }
 
 /* Card */
 .pf-v5-c-login__main {
@@ -216,9 +241,18 @@ hr { border-color: var(--ti-line); }
    padding around the header; the page keeps only a small gutter above the logo, and the fields sit a little closer together. */
 .pf-v5-c-login { padding-top: 1.25rem; }
 #kc-header { margin-top: 0; padding-bottom: 1rem; }
-#kc-header-wrapper { padding: 0; margin: 0; min-height: 44px; }
+#kc-header-wrapper { min-height: 44px; }
 .pf-v5-c-login__main-body .pf-v5-c-form { --pf-v5-c-form--GridGap: 1rem; gap: 1rem; }
 @media (max-width: 480px) {
   .pf-v5-c-login { padding-top: 0.75rem; }
   #kc-header { padding-bottom: 0.75rem; }
+}
+
+/* Navbar spacing (DEC-113): the navbar starts at the very top of the page, so the page keeps no top padding of its own; the 100vw
+   navbar must not cause a sideways scroll when a vertical scrollbar is present. Placed last to override the compact top above. */
+.pf-v5-c-login { padding-top: 0; overflow-x: clip; }
+#kc-header { margin-bottom: 1.5rem; padding-bottom: 0; }
+@media (max-width: 480px) {
+  .pf-v5-c-login { padding-top: 0; }
+  #kc-header { margin-bottom: 1rem; padding-bottom: 0; }
 }

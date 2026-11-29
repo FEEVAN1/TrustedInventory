@@ -2248,16 +2248,23 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   token without MFA (REAUTH_REQUIRED, DEC-087), and recalls-traceability desktop when a 30-second wait took 23 minutes (the machine
   paused). GitHub CI (build, unit, integration, contract, web) passes.
 
-## DEC-113 A way back to the web app from every identity-provider page (M6, UI-002, DEC-108)
-- **Status:** Adopted (owner request, 29 Nov 2026: sign-in, create-account and email-verification pages had no navigation, so people
-  were trapped there).
-- **What:** the realm's `displayNameHtml`, which Keycloak shows in the header of every login page, is now two links to the web app's
-  home page: the logo and name, and "← Back to home" at the card's left edge (44 px touch target). The theme's `loginTitleHtml` is
-  Keycloak's default `{0}` again so it shows that display name. The web app client has `rootUrl` and `baseUrl`, so Keycloak's
-  confirmation pages (email verified, link expired) also show "« Back to TrustedInventory".
-- **Kept:** still no template override (DEC-108): realm settings, CSS and message text only. Keycloak's HTML sanitizer keeps both links
-  and adds `rel="nofollow"`. The home address is `http://localhost:5173/`, like the client's redirect URIs; a production identity
-  provider needs its own (D02).
-- **Evidence (29 Nov 2026):** screenshots at 390 px and 1280 px of sign-in and create account; "Back to home" lands on the product page
-  at both widths; axe WCAG A and AA rules pass on both pages at both widths; AT-UI-18 (create-account) and AT-UI-10 (public-signup)
-  pass at handheld and desktop on Mailpit.
+## DEC-113 The web app's navbar on every identity-provider page (M6, UI-002, DEC-108)
+- **Status:** Adopted (owner requests, 29 Nov 2026: sign-in, create-account and email-verification pages had no navigation, so people
+  were trapped there; then "include the main page navbar" instead of a "Back to home" button above the card).
+- **What:** the realm's `displayNameHtml`, which Keycloak shows in the header of every login page, holds the public navbar's links: the
+  logo and name (home), Plans, Start a workspace, Sign in and Create account. The theme lays them out like the web app's `.public-header`:
+  full width across the top, the same gradient, link and button styles, and on phones the logo and buttons first with the page links on
+  their own row. "Create account" opens the signup popup (`/signup`), as in the app. "Sign in" goes to a new web app route, `/signin`,
+  which starts the PKCE sign-in (a plain link cannot) and returns to the home page; signed in, it is just the home page. The theme's
+  `loginTitleHtml` is Keycloak's default `{0}` again. The web app client has `rootUrl` and `baseUrl`, so Keycloak's confirmation pages
+  (email verified, link expired) also show "« Back to TrustedInventory".
+- **Kept:** still no template override (DEC-108): realm settings, CSS and message text only. Keycloak's HTML sanitizer keeps the links,
+  their classes and `<span>` groups and adds `rel="nofollow"`; it drops `<nav>`, so the page's `<header>` is the only landmark. The
+  home address is `http://localhost:5173/`, like the client's redirect URIs; a production identity provider needs its own (D02).
+- **Evidence (29 Nov 2026):** screenshots of sign-in and create account at 390 px and 1280 px; every navbar link reaches its page (home,
+  plans, the signup popup twice, and Keycloak's sign-in through `/signin`); no sideways scrolling; axe WCAG A and AA rules pass on both
+  pages at both widths. AT-UI-18 (create-account) passes at handheld and desktop and AT-UI-10 (public-signup) at handheld on Mailpit.
+  AT-UI-10 desktop failed twice outside this change and then passed: once on the DEC-087 re-sign-in, once with a 401 because the API
+  still held the signing keys of a Keycloak recreated minutes earlier.
+- **Operations:** Keycloak gets new signing keys each time it is recreated (the realm import holds none). Restart the API and worker
+  afterwards (`docker compose restart api worker`): otherwise they reject new tokens with 401 until their key cache refreshes.

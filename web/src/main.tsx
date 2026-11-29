@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState, type JSX } from "react";
 import { createRoot } from "react-dom/client";
-import { completeSignIn, currentSession, signOut } from "./auth";
+import { completeSignIn, currentSession, signIn, signOut } from "./auth";
 import { BusyOverlay } from "./loader";
 import { currentTenant, request, selectTenant } from "./api";
 import { Billing, CheckoutReturn, RestrictionBanner, Workspace, type MyMembership } from "./account";
@@ -151,6 +151,12 @@ function App() {
 }
 
 async function start() {
+  // /signin (DEC-113): the "Sign in" link on the identity provider's own pages, which cannot start the PKCE sign-in themselves. Signed
+  // out, it starts sign-in and returns to the home page; signed in, it is just the home page.
+  if (location.pathname === "/signin") {
+    history.replaceState(null, "", "/");
+    if (!currentSession()) void signIn("/");
+  }
   if (location.pathname === "/callback") {
     try {
       const back = await completeSignIn();

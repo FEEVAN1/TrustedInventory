@@ -3,7 +3,7 @@
     "enabled":  true,
     "sslRequired":  "external",
     "displayName":  "TrustedInventory",
-    "displayNameHtml":  "<a href=\"http://localhost:5173/\">TrustedInventory</a><a href=\"http://localhost:5173/\">&larr; Back to home</a>",
+    "displayNameHtml":  "<a class=\"ti-brand\" href=\"http://localhost:5173/\">TrustedInventory</a><span class=\"ti-nav\"><a href=\"http://localhost:5173/plans\">Plans</a><a href=\"http://localhost:5173/signup\">Start a workspace</a></span><span class=\"ti-actions\"><a class=\"ti-secondary\" href=\"http://localhost:5173/signin\">Sign in</a><a class=\"ti-primary\" href=\"http://localhost:5173/signup\">Create account</a></span>",
     "loginTheme":  "trustedinventory",
     "registrationAllowed":  true,
     "verifyEmail":  true,
