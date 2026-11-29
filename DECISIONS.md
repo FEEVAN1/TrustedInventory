@@ -2210,8 +2210,11 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   the override, Keycloak's realm shows the Resend host, port, TLS, sender and a masked password; back on Mailpit, AT-UI-18 passes at
   handheld and desktop widths. No real email was sent: the sender domain in `.env` (`trustedinventory.com.ng`) is not verified in the
   Resend account (verified: `trusted.com.ng`, `anti-counterfeit.ng`), so Resend would reject it until it is verified or the sender changes.
-- **Sender (owner decision, 28 Nov 2026):** `trustedinventory.com.ng`. Outstanding: add and verify that domain in Resend (its DNS records)
-  before switching Keycloak to Resend; then confirm delivery with one account created to a real address.
+- **Sender (owner decision, 28 Nov 2026):** `trustedinventory.com.ng`.
+- **Delivery confirmed (29 Nov 2026):** the owner verified `trustedinventory.com.ng` in Resend. Keycloak, recreated with
+  `docker-compose.resend.yml`, shows `smtp.resend.com:465` with TLS, user `resend`, sender "inventory" `<no-reply@trustedinventory.com.ng>`,
+  reply-to `hello@trustedinventory.com.ng` and a masked password. Keycloak's SMTP test message to `hello@trustedinventory.com.ng` (owner
+  choice) was accepted and Resend reports it delivered. The browser tests still need Mailpit: switch back before running them.
 
 ## DEC-112 Busy flag and inventory loader on every load, submit and long-running step (M6, UI-001, UI-002)
 - **Status:** Adopted (owner request, 28 Nov 2026: a modal loading animation for every page load, form submit and processing step).
