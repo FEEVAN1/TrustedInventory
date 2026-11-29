@@ -1,0 +1,149 @@
+/* Inventory loader (DEC-112): boxes drop onto a pallet, a scanner beam passes over them, a tick confirms the stack, then it repeats.
+   Used by the first-load screen in index.html (before the app's own styles load, so colours are literal here) and by the app's
+   busy modal (src/loader.tsx). A separate file because the site's Content-Security-Policy refuses inline styles. Text colours meet
+   WCAG AA on white. */
+
+/* One 3-second cycle shared by every part. */
+.ti-loader { --ti-cycle: 3s; }
+
+.ti-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: min(19rem, calc(100vw - 2rem));
+  padding: 1.5rem 1.75rem 1.4rem;
+  background: #fff;
+  border: 1px solid #c9dff2;
+  border-radius: 20px;
+  box-shadow: 0 2px 4px rgb(10 60 110 / 8%), 0 18px 48px rgb(10 60 110 / 22%);
+  color: #0f2a43;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  text-align: center;
+  animation: ti-card-in 0.22s ease-out;
+}
+.ti-loader.inline { width: 100%; max-width: 22rem; margin: 0.5rem auto; box-shadow: none; animation: none; }
+
+.ti-loader-art { width: 176px; height: 132px; overflow: visible; }
+.ti-loader-title { margin: 0.35rem 0 0; font-size: 1.08rem; font-weight: 700; letter-spacing: -0.01em; }
+.ti-loader-hint { margin: 0; min-height: 1.4em; font-size: 0.9rem; color: #46607a; }
+
+/* Indeterminate progress bar. */
+.ti-loader-bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: 0.6rem;
+  border-radius: 999px;
+  background: #dceefc;
+  overflow: hidden;
+}
+.ti-loader-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0a5fa8, #2aa3ff);
+  animation: ti-bar 1.3s ease-in-out infinite;
+}
+
+/* Artwork */
+.ti-loader-shadow { fill: #0a5fa8; opacity: 0.12; transform-box: fill-box; transform-origin: center; animation: ti-shadow var(--ti-cycle) ease-in-out infinite; }
+.ti-loader-pallet rect { fill: #074a85; }
+.ti-loader-carton { fill: #e7b56f; stroke: #a8722f; stroke-width: 1.2; }
+.ti-loader-tape { fill: #f6dcae; opacity: 0.9; }
+.ti-loader-label { fill: #fff; }
+.ti-loader-code { stroke: #0f2a43; stroke-width: 1; }
+.ti-loader-box { transform-box: fill-box; transform-origin: bottom center; animation: var(--ti-cycle) cubic-bezier(0.3, 0.7, 0.4, 1) infinite both; }
+.ti-loader-box1 { animation-name: ti-drop1; }
+.ti-loader-box2 { animation-name: ti-drop2; }
+.ti-loader-box3 { animation-name: ti-drop3; }
+.ti-loader-beam { animation: ti-scan var(--ti-cycle) linear infinite both; }
+.ti-loader-beam rect { fill: #2aa3ff; }
+.ti-loader-beam .ti-loader-glow { opacity: 0.25; }
+.ti-loader-tick { transform-box: fill-box; transform-origin: center; animation: ti-tick var(--ti-cycle) ease-out infinite both; }
+.ti-loader-tick circle { fill: #1d7a3a; }
+.ti-loader-tick path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+@keyframes ti-drop1 {
+  0% { transform: translateY(-80px); opacity: 0; }
+  3% { opacity: 1; }
+  12% { transform: translateY(0) scale(1.06, 0.9); }
+  15% { transform: translateY(-5px) scale(1); }
+  18%, 86% { transform: translateY(0); opacity: 1; }
+  96%, 100% { transform: translateY(-14px); opacity: 0; }
+}
+@keyframes ti-drop2 {
+  0%, 12% { transform: translateY(-80px); opacity: 0; }
+  15% { opacity: 1; }
+  24% { transform: translateY(0) scale(1.06, 0.9); }
+  27% { transform: translateY(-5px) scale(1); }
+  30%, 86% { transform: translateY(0); opacity: 1; }
+  96%, 100% { transform: translateY(-14px); opacity: 0; }
+}
+@keyframes ti-drop3 {
+  0%, 24% { transform: translateY(-80px); opacity: 0; }
+  27% { opacity: 1; }
+  36% { transform: translateY(0) scale(1.06, 0.9); }
+  39% { transform: translateY(-5px) scale(1); }
+  42%, 86% { transform: translateY(0); opacity: 1; }
+  96%, 100% { transform: translateY(-14px); opacity: 0; }
+}
+@keyframes ti-scan {
+  0%, 44% { transform: translateY(0); opacity: 0; }
+  47% { opacity: 1; }
+  66% { transform: translateY(58px); opacity: 1; }
+  70%, 100% { transform: translateY(58px); opacity: 0; }
+}
+@keyframes ti-tick {
+  0%, 68% { transform: scale(0); opacity: 0; }
+  74% { transform: scale(1.2); opacity: 1; }
+  78%, 88% { transform: scale(1); opacity: 1; }
+  96%, 100% { transform: scale(0.8); opacity: 0; }
+}
+@keyframes ti-shadow {
+  0%, 10% { transform: scaleX(0.6); opacity: 0.05; }
+  42%, 86% { transform: scaleX(1); opacity: 0.14; }
+  100% { transform: scaleX(0.6); opacity: 0.05; }
+}
+@keyframes ti-bar {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+/* Movement only, no fade: text keeps full contrast from the first frame (an opacity fade fails the WCAG contrast check mid-way). */
+@keyframes ti-card-in {
+  from { transform: translateY(10px) scale(0.96); }
+  to { transform: none; }
+}
+
+/* The busy layer: a full-screen popover (top layer) that dims and blurs the page, takes every click and centres the card. */
+.ti-busy { margin: 0; padding: 1rem; border: 0; color: inherit; }
+.ti-busy:popover-open {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  display: grid;
+  place-items: center;
+  background: rgb(15 42 67 / 38%);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  cursor: progress;
+}
+
+/* First load, before the app runs (index.html). */
+.ti-boot { min-height: 100vh; display: grid; place-items: center; padding: 1rem; background: linear-gradient(180deg, #dceefc 0, #eef6fd 22rem) no-repeat, #eef6fd; }
+body:has(.ti-boot) { margin: 0; }
+
+/* Reduced motion: the finished stack stands still and the bar pulses gently instead of sliding. */
+@media (prefers-reduced-motion: reduce) {
+  .ti-loader, .ti-loader-box, .ti-loader-shadow { animation: none; }
+  .ti-loader-beam { animation: none; opacity: 0; }
+  .ti-loader-tick { animation: none; opacity: 1; }
+  .ti-loader-bar::after { width: 100%; animation: ti-pulse 1.6s ease-in-out infinite; }
+  @keyframes ti-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+}

@@ -1,6 +1,7 @@
 // Typed API client (DEC-082). Every command carries an Idempotency-Key chosen once per user action and reused on every retry, so a
 // timeout never leaves the operator guessing: the retry returns the original outcome (UI-001, STK-007).
 import { config, currentSession, signIn } from "./auth";
+import { beginBusy, typingInField, type BusyKind } from "./busy";
 
 export interface FieldError { field: string; code: string; message: string }
 
@@ -52,6 +53,10 @@ interface Options {
   tenant?: boolean;
   timeoutMs?: number;
   basePath?: string;
+  /** Runs without the loader: polls and other requests the screen shows progress for itself (DEC-112). */
+  background?: boolean;
+  /** What the loader says while this request runs; by default "load" for reads and "save" for writes. */
+  busy?: BusyKind;
 }
 
 /** A command without a body (retire, approve, start, post) is still a POST: any body, If-Match or Idempotency-Key means a write. */
@@ -66,6 +71,10 @@ function methodOf(options: Options): string {
  * so a 429 means nothing happened and one retry cannot act twice; writes also keep their Idempotency-Key.
  */
 export async function request<T>(path: string, options: Options = {}): Promise<T> {
+  // The busy flag (DEC-112) covers the whole request, the rate-budget retry included. Reads started while someone types (search as you
+  // type, scanner lookups) stay quiet so the loader never takes the focus from the field; writes always show it.
+  const read = methodOf(options) === "GET";
+  const end = options.background || (read && typingInField()) ? null : beginBusy(options.busy ?? (read ? "load" : "save"));
   try {
     return await send<T>(path, options);
   } catch (e) {
@@ -73,6 +82,8 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
     const retryAfter = Number(e.failure.problem.retryAfterSeconds ?? 1);
     await new Promise((resolve) => window.setTimeout(resolve, Math.min(Math.max(retryAfter, 1), 10) * 1000));
     return send<T>(path, options);
+  } finally {
+    end?.();
   }
 }
 

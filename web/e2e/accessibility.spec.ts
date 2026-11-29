@@ -3,12 +3,13 @@
 // A rule engine finds only part of the WCAG failures; it does not replace a manual review with a screen reader.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { call, retireLeftoverWarehouses, signInAs, stockedWarehouse, token } from "./support";
+import { call, loaderClosed, retireLeftoverWarehouses, signInAs, stockedWarehouse, token } from "./support";
 
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 
 /** Runs the rules on the page: one readable line per violation and element. */
 async function violations(page: Page, where: string): Promise<string[]> {
+  await loaderClosed(page);
   const result = await new AxeBuilder({ page }).withTags(tags).analyze();
   return result.violations.flatMap((v) => v.nodes.map((n) => `${where}: ${v.id} (${v.impact}) ${n.target.join(" ")} — ${v.help}`));
 }

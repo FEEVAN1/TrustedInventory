@@ -1,3 +1,4 @@
+import { beginBusy } from "./busy";
 // OIDC authorization code flow with PKCE for the public PWA client (IAM-002, DEC-082). Tokens live only in sessionStorage of this
 // tab; nothing about entitlements or access is ever decided or cached in the browser (SUI-001).
 
@@ -91,6 +92,8 @@ export async function createAccount(returnTo?: string): Promise<void> {
 }
 
 async function startAuthorization(extra: Record<string, string>, returnTo?: string): Promise<void> {
+  // The loader stays up until the browser leaves for the identity provider (DEC-112), so the end is never reported.
+  beginBusy("signin");
   const redirect = `${location.origin}/callback`;
   const { url, verifier, state } = await authorizeUrl(extra, redirect);
   sessionStorage.setItem(VERIFIER, verifier);

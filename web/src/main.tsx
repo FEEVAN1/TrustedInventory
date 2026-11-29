@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState, type JSX } from "react";
 import { createRoot } from "react-dom/client";
 import { completeSignIn, currentSession, signOut } from "./auth";
+import { BusyOverlay } from "./loader";
 import { currentTenant, request, selectTenant } from "./api";
 import { Billing, CheckoutReturn, RestrictionBanner, Workspace, type MyMembership } from "./account";
 import { Audit, Exports, JobFailures, SettingsScreen, Team } from "./admin";
@@ -9,7 +10,7 @@ import { Adjustments, Counts, Returns, Tasks, Transfers } from "./exceptions";
 import { Devices, Recalls, Traceability } from "./quality";
 import { Alerts, Approvals, NotFound, Orders, Putaway, Receive, StockExplorer, Workspaces } from "./screens";
 import { PlatformConsole } from "./platform";
-import { Landing, PublicPlans, Signup } from "./public";
+import { Landing, PublicPlans } from "./public";
 import { Brand } from "./brand";
 import { Loaded, ScreenBoundary, useLoad } from "./ui";
 import "./styles.css";
@@ -130,7 +131,7 @@ function App() {
 
   // Public surfaces (section 29, SAS-003): the product page, plans and signup do not need a workspace; signup asks for sign-in itself.
   if (location.pathname === "/plans") return <PublicPlans />;
-  if (location.pathname === "/signup") return <Signup />;
+  if (location.pathname === "/signup") return <Landing />; // the product page with the signup dialog open
   // The platform console is a separate surface with its own authorization (SAS-003); it never shows workspace data.
   if (location.pathname === "/platform") return <PlatformConsole />;
   if (!currentSession()) return <Landing />;
@@ -162,6 +163,7 @@ async function start() {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />
+      <BusyOverlay />
     </StrictMode>,
   );
 }

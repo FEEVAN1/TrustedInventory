@@ -2149,3 +2149,98 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   and a `.env` of synthetic secrets, and stay manual evidence. The workflow uses no secrets and has read-only repository access.
 - **Pinning:** actions use exact version tags; packages stay locked by `packages.lock.json` and `package-lock.json`. A passing run
   is build evidence, not proof that requirements are met (AGENTS.md, Progress reports).
+
+## DEC-108 Sign-in and create-account pages in the web app's look (M6, UI-002, DEC-104, DEC-106)
+- **Status:** Adopted (owner request, 28 Nov 2026: the create-account page "does not look good").
+- **What:** a Keycloak login theme, `deploy/keycloak/themes/trustedinventory` (parent `keycloak.v2`), selected by the realm's
+  `loginTheme` and mounted read-only into the Keycloak container. It replaces the dark stock background with the web app's
+  light-blue gradient, shows the app logo and name, and gives the card, fields, buttons, links, error messages and the
+  authenticator set-up page the app's colours, font, rounded corners and 44-48 px touch targets. Every field with an error gets a red
+  outline. The realm's display name is now `TrustedInventory`. Wording: "Create your account", "Create account", "Sign in", "Already
+  have an account? Sign in", "New to TrustedInventory? Create account", "Set up your authenticator app", "Confirm your email address".
+- **Kept:** Keycloak's templates, field names and element ids are unchanged (CSS, an image and message text only), so Keycloak
+  upgrades stay simple and the browser tests need no changes. Dark mode is off, as in the web app. The email theme is unchanged.
+- **Evidence (28 Nov 2026):** screenshots at handheld (390 px) and desktop widths of sign-in, create account (empty and with errors)
+  and authenticator set-up; axe WCAG A and AA rules pass on sign-in, create account and create account with errors at both widths;
+  AT-UI-18 (both widths), AT-UI-10 and AT-UI-04 (desktop) pass.
+- **Applying it:** `docker compose up -d --force-recreate keycloak` (the realm is imported only when the container is created).
+  Theme edits show on reload, since `start-dev` does not cache themes. A production identity provider needs its own branding (D02).
+
+## DEC-109 Signup opens as a dialog on the product page (M6, UI-002, SUI-001, DEC-088)
+- **Status:** Adopted (owner request, 28 Nov 2026: too much white space above the signup page; make it a popup on the home page).
+- **What:** "Start a workspace" opens a modal dialog (native `<dialog>`, `showModal`) over the product page instead of a separate page.
+  The dialog holds the same three states as before: the signed-out choice (create account or sign in), the business details form and
+  provisioning progress. `/signup` and `/signup?plan=<id>` still exist: they show the product page with the dialog open, so the plan
+  links, the sign-in return address and the workspace chooser's "Create another workspace" keep working. Opening from the product page
+  changes the address to `/signup` without reloading; Back, Escape and the close button close it. Signed in, closing goes to `/`
+  (the workspace).
+- **Kept:** nothing server-side changes; the form, its checks, the idempotency key and the provisioning poll are the same code. A started
+  setup survives closing the dialog (its job id stays in session storage) and shows again when the dialog reopens.
+- **Evidence (28 Nov 2026):** screenshots at 390 px and 1280 px; axe WCAG A and AA rules pass on the open dialog at both widths; focus moves
+  into the dialog; AT-UI-10 (public-signup.spec.ts) and AT-UI-18 (create-account.spec.ts) pass at handheld and desktop widths against the
+  rebuilt Compose web container. AT-UI-10 handheld failed twice on the identity provider's sign-in page before passing (the open DEC-087
+  sign-in issue, not this change).
+
+## DEC-110 Navbar "Create account" opens the signup dialog; less space above the identity provider's form (M6, UI-002, DEC-106, DEC-108, DEC-109)
+- **Status:** Adopted (owner request, 28 Nov 2026: the navbar's "Create account" should open the signup page as a popup).
+- **What:** the public header's "Create account" opens the DEC-109 signup dialog on the product page (from the plans page it goes to
+  `/signup`, which opens the same dialog). The dialog's "Create account" continues to the identity provider's registration page as
+  before. The login theme drops Keycloak's 64 px header margin, 48 px logo margin and most of the page's top padding, and sets the form's
+  field gap to 1 rem: the form title moves from 249 px to 117 px below the top on desktop and from 133 px to 97 px on a phone.
+- **Not done, and why:** the registration form itself is not framed inside the dialog. Keycloak's pages refuse framing by other origins
+  (`X-Frame-Options` and CSP `frame-ancestors`), which protects password entry from clickjacking and keeps the identity provider's address
+  visible; the owner chose to keep that control (AGT-003).
+- **Evidence (28 Nov 2026):** the navbar button opens the dialog from `/` and `/plans` at 390 px and 1280 px; axe WCAG A and AA rules pass
+  on the registration page at both widths; AT-UI-18 (create-account.spec.ts) and AT-UI-10 (public-signup.spec.ts) pass at handheld and
+  desktop widths against the rebuilt Compose web container.
+
+## DEC-111 Real email through Resend, opt-in (M6, AGT-004, DEC-106)
+- **Status:** Adopted (owner request, 28 Nov 2026: "wire up Resend for email sending").
+- **Conflict:** AGENTS.md rule 4 (AGT-004) keeps development and tests on simulated integrations; the owner wants real email. Resolution:
+  Mailpit stays the default for `docker compose up` and for every automated test (AT-UI-18 reads its verification link there, and real
+  mail to the tests' `example.invalid` addresses would bounce). Real email is a separate, explicit opt-in.
+- **What:** Keycloak is the only component that sends email (verification, password reset); the API sends none. The realm's
+  `smtpServer` now reads `TI_SMTP_*` placeholders. `docker-compose.yml` fills them with the Mailpit simulator; `docker-compose.resend.yml`
+  fills them with Resend's SMTP relay (`smtp.resend.com:465`, implicit TLS, user `resend`, password `RESEND_APIKEY`) and the sender from
+  `RESEND_FROM_ADDRESS`, `RESEND_FROM_NAME` and `RESEND_REPLYTO`. Keys live only in `.env` (placeholders in `.env.example`). No new
+  package or code: SMTP needs neither, and `RESEND_BASEADDRESS` (HTTP API) is not used.
+- **Use:** `docker compose -f docker-compose.yml -f docker-compose.resend.yml up -d --force-recreate keycloak`; back to Mailpit with
+  `docker compose up -d --force-recreate keycloak`. Recreating re-imports the realm and drops accounts created since (development only).
+- **Evidence (28 Nov 2026):** both compose configurations validate; Resend accepted an SMTP sign-in with the key (no message sent); with
+  the override, Keycloak's realm shows the Resend host, port, TLS, sender and a masked password; back on Mailpit, AT-UI-18 passes at
+  handheld and desktop widths. No real email was sent: the sender domain in `.env` (`trustedinventory.com.ng`) is not verified in the
+  Resend account (verified: `trusted.com.ng`, `anti-counterfeit.ng`), so Resend would reject it until it is verified or the sender changes.
+- **Sender (owner decision, 28 Nov 2026):** `trustedinventory.com.ng`. Outstanding: add and verify that domain in Resend (its DNS records)
+  before switching Keycloak to Resend; then confirm delivery with one account created to a real address.
+
+## DEC-112 Busy flag and inventory loader on every load, submit and long-running step (M6, UI-001, UI-002)
+- **Status:** Adopted (owner request, 28 Nov 2026: a modal loading animation for every page load, form submit and processing step).
+- **What:** `web/src/busy.ts` records what the app is waiting for (load, save, upload, download, workspace creation, sign-in).
+  `request()` raises it for every API call, the rate-budget retry included; uploads, downloads, the public plan list and the redirect
+  to the identity provider raise it too. `BusyOverlay` (`web/src/loader.tsx`) shows it as a full-screen layer (a manual popover in the
+  top layer, above any open dialog; it takes every click, Escape is ignored) with an animated pallet of boxes, a scanner pass and a tick, a title naming the work ("Saving your changes…"),
+  decorative progress lines and an indeterminate bar. `index.html` shows the same animation until the app renders, which also covers
+  completing sign-in. Workspace setup and payment confirmation show the animation in place, since those screens already report progress.
+- **Timing:** the modal appears only after 150 ms, so quick answers do not flash it, and once shown stays at least 450 ms.
+- **Kept quiet, and why:** polls (workspace setup, payment confirmation) and reads started while a text field has focus (search as you
+  type, scanner lookups) do not open the modal. A modal takes the focus, so it would drop the next keystrokes or scans; writes always
+  show it. Server-side controls are unchanged: the loader blocks double clicks but each command still carries its Idempotency-Key.
+- **Not a modal dialog, and why:** the first version used `showModal()`, which makes the page behind inert. The browser tests showed that
+  text typed while it was open was silently lost (an invitation could not be revoked because its reason never reached the field). The
+  popover blocks clicks the same way but leaves focus and typing alone.
+- **Accessibility:** the modal's title is a status message; the artwork and rotating lines are hidden from screen readers;
+  `prefers-reduced-motion` shows a still stack and a gently pulsing bar. The styles are in `web/public/loader.css` because the site's
+  Content-Security-Policy refuses inline styles.
+- **Evidence (28-29 Nov 2026, partial; committed at the owner's instruction before the full run):** screenshots of the first-load
+  screen and the busy layer at 390 px and 1280 px; axe WCAG A and AA rules pass with the loader open. Browser suite against the rebuilt
+  Compose stack, pass at handheld and desktop: accessibility (AT-UI-03), administration (AT-UI-05), approvals (AT-UI-04),
+  billing-workspace (AT-UI-09; handheld passed on rerun after a DEC-087 token without MFA), closure (AT-UI-15), complimentary
+  (AT-UI-13), create-account (AT-UI-18), security-headers. Pass at handheld only: expiry-correction (AT-UI-12) and medical-return
+  (AT-UI-14); their desktop runs timed out with 1.7 GB of memory free, not on an assertion. Not yet run with the loader: onboarding,
+  plan-limits, platform, public-signup, recalls-traceability, receive-to-dispatch, returns-tasks, screens, transfers-counts.
+- **Evidence, full run (29 Nov 2026):** all 19 browser spec files pass at handheld and desktop against the Compose stack, one file and
+  width at a time: the nine above (onboarding, plan-limits, platform, public-signup, recalls-traceability AT-UI-08, receive-to-dispatch
+  AT-UI-01, returns-tasks AT-UI-07, screens AT-UI-02, transfers-counts AT-UI-06) and the desktop runs of expiry-correction and
+  medical-return. Two first attempts failed for reasons outside the loader and passed on rerun: medical-return desktop on a re-sign-in
+  token without MFA (REAUTH_REQUIRED, DEC-087), and recalls-traceability desktop when a 30-second wait took 23 minutes (the machine
+  paused). GitHub CI (build, unit, integration, contract, web) passes.

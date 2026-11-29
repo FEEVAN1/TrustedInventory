@@ -1,0 +1,20 @@
+# REAL EMAIL (DEC-111): sends Keycloak's emails (email verification, password reset) through Resend's SMTP relay instead of the
+# Mailpit simulator. Opt-in only; every message goes to a real inbox. Requires the RESEND_* values in .env and a sending domain
+# verified in Resend.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.resend.yml up -d --force-recreate keycloak
+#
+# Recreating Keycloak re-imports the realm (and drops accounts created since the last import; development only). Go back to Mailpit
+# with `docker compose up -d --force-recreate keycloak`. The browser tests need Mailpit: AT-UI-18 reads its verification link there.
+services:
+  keycloak:
+    environment:
+      TI_SMTP_HOST: smtp.resend.com
+      TI_SMTP_PORT: "465"
+      TI_SMTP_FROM: ${RESEND_FROM_ADDRESS:?set in .env, e.g. no-reply@your-verified-domain}
+      TI_SMTP_FROM_NAME: ${RESEND_FROM_NAME:-TrustedInventory}
+      TI_SMTP_REPLY_TO: ${RESEND_REPLYTO:-}
+      TI_SMTP_AUTH: "true"
+      TI_SMTP_USER: resend
+      TI_SMTP_PASSWORD: ${RESEND_APIKEY:?set in .env}
+      TI_SMTP_SSL: "true"

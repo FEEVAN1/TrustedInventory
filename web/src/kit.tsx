@@ -5,8 +5,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ApiError, currentTenant, request, type Failure, type Page, type Problem } from "./api";
 import { config, currentSession, reauthenticate } from "./auth";
 import { CommandStatus, Empty, FailureView, Loading, useCommand, useLoad, type Load } from "./ui";
+import { withBusy } from "./busy";
 
-export const list = <T,>(path: string) => request<Page<T>>(path).then((p) => p.items);
+export const list = <T,>(path: string, background = false) => request<Page<T>>(path, { background }).then((p) => p.items);
 const join = (path: string, extra: string) => `${path}${path.includes("?") ? "&" : "?"}${extra}`;
 
 /** A cursor-paged list: the first page loads with the screen, "Load more" follows the server's cursor (UI-SCREENS). */
@@ -103,7 +104,8 @@ export function SearchPicker<T extends { id: string }>({ label: text, path, show
     }
     let live = true;
     const timer = window.setTimeout(() => {
-      list<T>(join(path, `search=${encodeURIComponent(query.trim())}&limit=20`)).then(
+      // As you type: no loader (DEC-112).
+      list<T>(join(path, `search=${encodeURIComponent(query.trim())}&limit=20`), true).then(
         (r) => { if (live) { setRows(r); setFailure(null); } },
         (e: unknown) => live && setFailure(e instanceof ApiError ? e.failure : { kind: "offline" }),
       );
@@ -310,6 +312,10 @@ export interface Attachment { id: string; fileName: string; mediaType: string; s
 
 /** Evidence upload (PDF, JPEG or PNG). The file is scanned by the server before anyone can download it (EXC-008). */
 export async function uploadAttachment(file: File, entityType?: string, entityId?: string): Promise<Attachment> {
+  return withBusy("upload", () => sendAttachment(file, entityType, entityId));
+}
+
+async function sendAttachment(file: File, entityType?: string, entityId?: string): Promise<Attachment> {
   const session = currentSession();
   if (!session) throw new ApiError({ kind: "unauthorized" });
   if (!navigator.onLine) throw new ApiError({ kind: "offline" });
@@ -339,7 +345,11 @@ export async function uploadAttachment(file: File, entityType?: string, entityId
  * would resolve it against this site and carry no token (DEC-092).
  */
 export async function downloadThroughLink(path: string, fallbackName: string): Promise<void> {
-  const link = await request<{ url: string; expiresAt: string }>(path);
+  return withBusy("download", () => fetchThroughLink(path, fallbackName));
+}
+
+async function fetchThroughLink(path: string, fallbackName: string): Promise<void> {
+  const link = await request<{ url: string; expiresAt: string }>(path, { busy: "download" });
   const session = currentSession();
   if (!session) throw new ApiError({ kind: "unauthorized" });
   const headers: Record<string, string> = { Authorization: `Bearer ${session.accessToken}` };

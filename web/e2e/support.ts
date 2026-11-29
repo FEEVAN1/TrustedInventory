@@ -231,7 +231,16 @@ export async function asOtherUser(browser: Browser, info: TestInfo, user: string
 }
 
 /** WCAG 2.0, 2.1 and 2.2 A and AA rules (axe-core): one readable line per violation and element (AT-UI-03, DEC-086). */
+/**
+ * Waits until the busy loader (DEC-112) is closed, so the rules check the screen rather than the loader over it. A full-page
+ * translucent layer also makes the contrast rule very slow: it has to work out what lies under every piece of text.
+ */
+export async function loaderClosed(page: Page): Promise<void> {
+  await page.locator(".ti-busy .ti-loader").waitFor({ state: "detached", timeout: 30_000 });
+}
+
 export async function axeViolations(page: Page, where: string): Promise<string[]> {
+  await loaderClosed(page);
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
   return result.violations.flatMap((v) => v.nodes.map((n) => `${where}: ${v.id} (${v.impact}) ${n.target.join(" ")} — ${v.help}`));
 }
