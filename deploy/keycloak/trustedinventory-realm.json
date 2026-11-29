@@ -3,6 +3,7 @@
     "enabled":  true,
     "sslRequired":  "external",
     "displayName":  "TrustedInventory",
+    "displayNameHtml":  "<a href=\"http://localhost:5173/\">TrustedInventory</a><a href=\"http://localhost:5173/\">&larr; Back to home</a>",
     "loginTheme":  "trustedinventory",
     "registrationAllowed":  true,
     "verifyEmail":  true,
@@ -150,6 +151,8 @@
     "clients":  [
                     {
                         "clientId":  "trustedinventory-pwa",
+                        "rootUrl":  "http://localhost:5173",
+                        "baseUrl":  "/",
                         "name":  "TrustedInventory PWA (development)",
                         "enabled":  true,
                         "publicClient":  true,

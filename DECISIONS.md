@@ -2247,3 +2247,17 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   medical-return. Two first attempts failed for reasons outside the loader and passed on rerun: medical-return desktop on a re-sign-in
   token without MFA (REAUTH_REQUIRED, DEC-087), and recalls-traceability desktop when a 30-second wait took 23 minutes (the machine
   paused). GitHub CI (build, unit, integration, contract, web) passes.
+
+## DEC-113 A way back to the web app from every identity-provider page (M6, UI-002, DEC-108)
+- **Status:** Adopted (owner request, 29 Nov 2026: sign-in, create-account and email-verification pages had no navigation, so people
+  were trapped there).
+- **What:** the realm's `displayNameHtml`, which Keycloak shows in the header of every login page, is now two links to the web app's
+  home page: the logo and name, and "← Back to home" at the card's left edge (44 px touch target). The theme's `loginTitleHtml` is
+  Keycloak's default `{0}` again so it shows that display name. The web app client has `rootUrl` and `baseUrl`, so Keycloak's
+  confirmation pages (email verified, link expired) also show "« Back to TrustedInventory".
+- **Kept:** still no template override (DEC-108): realm settings, CSS and message text only. Keycloak's HTML sanitizer keeps both links
+  and adds `rel="nofollow"`. The home address is `http://localhost:5173/`, like the client's redirect URIs; a production identity
+  provider needs its own (D02).
+- **Evidence (29 Nov 2026):** screenshots at 390 px and 1280 px of sign-in and create account; "Back to home" lands on the product page
+  at both widths; axe WCAG A and AA rules pass on both pages at both widths; AT-UI-18 (create-account) and AT-UI-10 (public-signup)
+  pass at handheld and desktop on Mailpit.
