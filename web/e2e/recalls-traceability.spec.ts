@@ -11,7 +11,7 @@ import {
 } from "./support";
 
 test("a lot is recalled, its customer contacted, the recall closed with approval, and the lot traced and exported", async ({ page, browser }, info) => {
-  // Six Keycloak sign-ins and re-authentications (each waits up to 30 s for a fresh one-time-code window) plus an export: more than the default 5 minutes.
+  // Six sign-ins and re-authentications (each may wait up to 30 s for a fresh one-time-code window) plus an export: more than the default 5 minutes.
   test.setTimeout(900_000);
   const run = `${info.project.name.slice(0, 1)}${Date.now().toString(36)}`.toUpperCase();
   const alice = await token("alice");

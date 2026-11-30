@@ -4,7 +4,7 @@
 // screen he imports products from CSV text: a file with a bad row is refused with the row and column named and nothing imported, then
 // the corrected file imports and the checklist marks the optional import done. Every page passes the WCAG A and AA rules.
 import { expect, test } from "@playwright/test";
-import { api, axeViolations, keycloakLogin, token } from "./support";
+import { api, axeViolations, login, token } from "./support";
 
 // The versions the signup page accepts (web/src/public.tsx needs a browser, so they are repeated here).
 const TERMS_VERSION = "draft-2026-11";
@@ -46,7 +46,7 @@ test("onboarding adds and removes sample data and imports products from CSV, all
     await as("bob", "/api/v1", "/units", { code: "EA", name: "Each" }, { tenantId: accepted.tenantId });
 
     await page.goto("/");
-    await keycloakLogin(page, "bob", () => page.getByRole("button", { name: "Sign in" }).click());
+    await login(page, "bob", () => page.getByRole("button", { name: "Sign in" }).click());
     await page.getByTestId(`workspace-${name}`).click();
     await page.goto("/#/workspace");
     const sample = page.locator(".panel", { has: page.getByRole("heading", { name: "Sample data" }) });

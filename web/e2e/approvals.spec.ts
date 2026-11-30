@@ -1,6 +1,6 @@
 // AT-UI-04 (EXC-004, IAM-003, IAM-004, SOD-1, EXC-008, UI-SCREENS, DEC-086): an independent approval end to end in two browsers. Alice
 // requests a stock adjustment with an evidence file and asks for approval; her own inbox does not offer it to her; Quinn signs it in
-// the approval inbox after re-authenticating in the Keycloak pop-up; Alice posts it and the ledger changes once. Master data and the
+// the approval inbox after re-authenticating in the sign-in pop-up; Alice posts it and the ledger changes once. Master data and the
 // starting stock are arranged through the API; the adjustment, approval and posting go through the screens.
 import { expect, test } from "@playwright/test";
 import {

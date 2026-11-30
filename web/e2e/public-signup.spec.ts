@@ -2,7 +2,7 @@
 // and show no unapproved price; signup asks for sign-in, takes business details and terms acceptance, shows provisioning progress from
 // the server and opens the new, empty workspace. Every page passes the WCAG A and AA rules. Signs up as the synthetic user bob.
 import { expect, test } from "@playwright/test";
-import { axeViolations, keycloakLogin } from "./support";
+import { axeViolations, login } from "./support";
 
 test("a visitor reads the product and plans, signs in and starts a workspace that provisions to ready", async ({ page }, info) => {
   test.setTimeout(300_000);
@@ -26,7 +26,7 @@ test("a visitor reads the product and plans, signs in and starts a workspace tha
   // Signup: sign in first, then return to the signup page.
   await plans.first().getByRole("link", { name: /^Start with / }).click();
   await expect(page).toHaveURL(/\/signup\?plan=/);
-  await keycloakLogin(page, "bob", () => page.getByRole("button", { name: "I already have an account" }).click());
+  await login(page, "bob", () => page.getByRole("button", { name: "I already have an account" }).click());
   await expect(page).toHaveURL(/\/signup/);
   const form = page.getByRole("form", { name: "Business details" });
   await expect(form).toBeVisible();

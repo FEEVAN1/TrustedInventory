@@ -2368,3 +2368,29 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
     integration passing (1 opt-in skipped). On the Compose stack (Mailpit): a password reset by emailed link, the reused link refused,
     then the synthetic platform-admin, signed in through the in-house issuer, found the account and reset its authenticator with its
     fresh ID token as re-authentication; the user was emailed and asked to enrol again; the security log shows every step.
+- **Stage 5 (30 Nov 2026): web app pages and browser tests.**
+  - **Pages, with the public navbar:** `/login` (password, then an authenticator code or a recovery code; a half-finished sign-in
+    resumes after a reload), `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, the authenticator set-up with a QR
+    code and the key for manual entry, and the ten recovery codes (copy, download, and a "saved them" check before going on). "My
+    account" (security summary, password change, new recovery codes after re-authentication) is in the workspace menu and at `/account`
+    for people with no workspace yet. The platform console gains a Users tab for the administrator reset (IDN-006).
+  - **The web app signs in against the API's issuer.** `auth.ts` uses `/connect/authorize`, `/connect/token` and `/connect/endsession`;
+    the DEC-106 workaround (a second sign-in when a registration token lacked MFA) and the `/signin` bridge for Keycloak's pages
+    (DEC-113) are gone. `/login` follows its `return` only to the issuer's own authorization endpoint, so it cannot be used to send
+    someone elsewhere after signing in. The re-authentication pop-up passes the signed-in username as `login_hint`. The CSP no longer
+    allows `localhost:8080`.
+  - **QR code:** `qrcode-generator` 2.0.4 (MIT, no dependencies), drawn as one inline SVG path, so no image request and the CSP stays
+    strict. Confirming an email is a button press, not automatic, so a mail scanner that opens links cannot spend the single-use link.
+  - **Change from the plan: no test-only grant.** Browser tests get API tokens through the ordinary sign-in steps and the code flow with
+    PKCE, without a browser (`e2e/support.ts`), so the planned development-only `trustedinventory-e2e` password-grant client was not
+    needed and does not exist. New test accounts are made the same way (registration, the link from Mailpit, enrolment).
+  - **Development rate budget:** every browser test signs in from one address and a sign-in is about six requests (session, password,
+    code, authorize twice, token), so the default 30 a minute per address (`RateLimit:AccountPerMinute`) refused them; Compose sets
+    300 for development only. **Open for the owner:** the production value. Thirty a minute per address is tight for a warehouse whose
+    handhelds share one office address at the start of a shift, and a refusal on the authorization redirect shows the browser a bare
+    JSON error.
+  - **Test helper fix:** an account's last accepted code is refused again, and a code spent by the previous test file (a separate
+    process) failed one sign-in; the browser sign-in helper now tries once more in the next window, as the token helper does.
+  - **Evidence:** web typecheck and build clean; AT-UI-18 and the new AT-UI-19 (three tests) pass at handheld and desktop widths with
+    no WCAG A or AA violations; the whole browser suite, now signing in only through these pages, passes 44 of 44 (30 Nov 2026, run
+    file by file on the low-memory machine). No server code changed in this stage, so the .NET suites were not rerun.

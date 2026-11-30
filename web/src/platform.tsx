@@ -6,7 +6,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { ApiError, request, type Failure, type Page } from "./api";
 import { currentSession, signIn, signOut } from "./auth";
 import { Brand, Logo } from "./brand";
-import { Act, Field, Pick, Tabs, when } from "./kit";
+import { Act, Field, Pick, Tabs, when, withReauth } from "./kit";
 import { Empty, FailureView, Loaded, ScreenBoundary, useLoad, type Load } from "./ui";
 
 const platform = <T,>(path: string, options: Parameters<typeof request>[1] = {}) =>
@@ -43,7 +43,7 @@ function List<T>({ list, what, empty, children }: { list: ReturnType<typeof useP
   );
 }
 
-const TABS = ["Health", "Tenants", "Provisioning", "Alerts", "Plans", "Billing tasks", "Complimentary", "Webhooks"] as const;
+const TABS = ["Health", "Tenants", "Provisioning", "Alerts", "Plans", "Billing tasks", "Complimentary", "Webhooks", "Users"] as const;
 
 export function PlatformConsole() {
   const [tab, setTab] = useState<string>("Health");
@@ -79,6 +79,7 @@ export function PlatformConsole() {
         {tab === "Billing tasks" && <BillingTasks />}
         {tab === "Complimentary" && <Complimentary />}
         {tab === "Webhooks" && <Webhooks />}
+        {tab === "Users" && <Users />}
         </ScreenBoundary>
       </main>
     </>
@@ -496,5 +497,59 @@ function Webhooks() {
         )}
       </List>
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- Users: account recovery by an administrator (IDN-006, DEC-114)
+
+interface PlatformUser {
+  id: string; version: number; username: string; email: string; displayName: string; emailConfirmed: boolean; authenticatorEnrolled: boolean;
+  recoveryCodesLeft: number; lockedUntil: string | null; createdAt: string;
+}
+
+function Users() {
+  const [typed, setTyped] = useState("");
+  const [search, setSearch] = useState("");
+  const list = usePlatformList<PlatformUser>(`/users?limit=50${search ? `&search=${encodeURIComponent(search)}` : ""}`);
+  return (
+    <section aria-labelledby="users">
+      <h2 id="users">User accounts</h2>
+      <p className="muted">Find a person&apos;s account to help them recover it. When someone has lost both their authenticator app and their recovery
+        codes, check who they are another way first (for example a video call), then reset the authenticator: they set up a new one at their
+        next sign-in. You cannot reset your own; another administrator has to.</p>
+      <form className="row" role="search" onSubmit={(e) => { e.preventDefault(); setSearch(typed.trim()); }}>
+        <Field label="Username or email contains" value={typed} onChange={setTyped} />
+        <button type="submit">Search</button>
+      </form>
+      <List list={list} what="user accounts" empty="No account matches.">
+        {(rows) => <ul className="cards">{rows.map((u) => <li key={`${u.id}-${u.version}`}><UserCard user={u} onDone={list.reload} /></li>)}</ul>}
+      </List>
+    </section>
+  );
+}
+
+function UserCard({ user, onDone }: { user: PlatformUser; onDone: () => void }) {
+  const [reason, setReason] = useState("");
+  const own = currentSession()?.subject === user.id;
+  return (
+    <div className="panel" data-testid={`user-${user.username}`}>
+      <p><strong>{user.displayName}</strong> <span className="muted">{user.username} · {user.email}</span></p>
+      <p>
+        <span className="badge">{user.emailConfirmed ? "Email confirmed" : "Email not confirmed"}</span>{" "}
+        <span className="badge">{user.authenticatorEnrolled ? `Authenticator on · ${user.recoveryCodesLeft} recovery codes left` : "No authenticator"}</span>{" "}
+        {user.lockedUntil && <span className="badge SecuritySuspended">Locked until {when(user.lockedUntil)}</span>}
+      </p>
+      <p className="muted">Created {when(user.createdAt)} · security version {user.version}</p>
+      {own ? <p className="muted">This is your own account; another administrator has to reset it.</p>
+        : user.authenticatorEnrolled && (
+        <div className="row">
+          <Field label="Reason (how you checked who is asking)" value={reason} onChange={setReason} />
+          <Act label="Reset authenticator" secondary disabled={!reason.trim()}
+            confirm={`Remove the authenticator and recovery codes of ${user.username}? Every sign-in of the account ends, and they set up a new authenticator next time.`}
+            run={() => withReauth((reauthToken) => platform<PlatformUser>(`/users/${user.id}/authenticator-reset`, { ifMatch: user.version, body: { reason, reauthToken } }))}
+            onDone={onDone} okText="Authenticator reset; the person has been emailed." />
+        </div>
+      )}
+    </div>
   );
 }

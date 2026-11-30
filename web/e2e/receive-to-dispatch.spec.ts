@@ -1,4 +1,4 @@
-// AT-UI-01 (UI-001, UI-002, DEC-082): receive-to-dispatch in a real browser against the running stack, signing in through Keycloak
+// AT-UI-01 (UI-001, UI-002, DEC-082): receive-to-dispatch in a real browser against the running stack, signing in through the sign-in page
 // with password and one-time code, scanning with the keyboard (a wedge scanner types and presses Enter), and showing error and
 // offline states. Master data is arranged through the API as the synthetic user alice; every stock change goes through the screens.
 import { expect, test } from "@playwright/test";

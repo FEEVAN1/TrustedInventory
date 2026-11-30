@@ -335,3 +335,37 @@ main.signin { display: grid; place-items: center; min-height: 80vh; padding-top:
   .signup-dialog .dialog-head { padding-left: 1rem; }
   .signup-dialog > .panel { padding: 0.9rem 1rem 1.1rem; }
 }
+
+/* Sign-in and account pages (DEC-114): the public navbar, then one card. */
+main.auth { display: flex; justify-content: center; padding: 1.5rem 1rem 3rem; }
+.auth-card { width: min(30rem, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 1.5rem 1.75rem 1.75rem;
+  box-shadow: var(--shadow-lift); }
+.auth-card h1 { margin: 0 0 0.5rem; font-size: 1.6rem; }
+.auth-card form { display: flex; flex-direction: column; gap: 0.15rem; }
+.auth-card button.wide { width: 100%; margin-top: 0.85rem; }
+.auth-card .auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin: 0.75rem 0 0; }
+.auth-card .auth-links button.link { padding: 0; }
+.auth-card .subtle-form { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.auth-card .notice { background: var(--accent-tint); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem; margin: 0 0 0.5rem; }
+.password-field { display: flex; gap: 0.4rem; align-items: stretch; }
+.password-field input { flex: 1; min-width: 0; }
+.password-field button { flex: none; font-weight: 600; }
+.field-error { color: var(--bad); font-weight: 500; font-size: 0.9rem; }
+.hint { margin: -0.2rem 0 0.4rem; color: var(--muted); font-size: 0.88rem; }
+input[aria-invalid="true"] { border-color: var(--bad); }
+.enrol-steps { padding-left: 1.2rem; margin: 0.75rem 0 0; }
+.enrol-steps > li { margin-bottom: 1rem; }
+.enrol-steps details { margin-top: 0.5rem; }
+.enrol-steps summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+svg.qr { display: block; width: 200px; height: 200px; margin: 0.75rem auto 0; border: 1px solid var(--line); border-radius: 8px; }
+code.shared-key { display: inline-block; font-size: 1.05rem; letter-spacing: 0.08em; word-break: break-all; user-select: all; }
+ol.recovery-codes { columns: 2; column-gap: 1.5rem; padding-left: 1.6rem; margin: 0.75rem 0; font-size: 1.05rem; }
+ol.recovery-codes li { margin: 0.25rem 0; }
+ol.recovery-codes code { letter-spacing: 0.06em; }
+.narrow-form { max-width: 26rem; }
+@media (max-width: 480px) {
+  .auth-card { padding: 1.25rem 1.1rem 1.4rem; border-radius: 16px; }
+  ol.recovery-codes { columns: 1; }
+}
+.field { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.5rem 0; }
+.field > label { margin: 0; }
