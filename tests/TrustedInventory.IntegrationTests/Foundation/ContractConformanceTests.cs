@@ -65,10 +65,6 @@ public sealed partial class ContractConformanceTests(ApiFixture fx)
             ["getReadiness"] = "mapped with MapHealthChecks (/health/ready), which carries no endpoint name",
             // In-house identity (DEC-114) is contract-first: these operations are in the contract before their stage maps them. Each
             // leaves this list in the stage that implements it (the assertion below fails if one stays after being mapped).
-            ["signIn"] = "DEC-114 stage 2",
-            ["verifySecondFactor"] = "DEC-114 stage 2",
-            ["getAccountSession"] = "DEC-114 stage 2",
-            ["signOut"] = "DEC-114 stage 2",
             ["registerAccount"] = "DEC-114 stage 3",
             ["confirmEmail"] = "DEC-114 stage 3",
             ["resendEmailConfirmation"] = "DEC-114 stage 3",

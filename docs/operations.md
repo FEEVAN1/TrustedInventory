@@ -114,6 +114,16 @@ alert is raised; blocking stock mutations arrives with the ledger in M2.
   chargeback tasks) are resolved in `resolveReconciliationTask` with a resolution; resolving never changes stock or access.
 - The platform monitor (worker, every minute) raises the same conditions as persisted alerts; see Platform alerts below.
 
+### In-house identity: keys, lockouts and sign-in problems (draft, DEC-114)
+- **Signing key rotation:** add the new key, keep the old one for validation for at least one access-token lifetime (5 minutes) plus
+  clock skew, then remove it. Tokens name their key (`kid`, derived from the public key). Until multi-key configuration lands, rotate in a
+  quiet window: tokens signed with the old key fail after the switch and people sign in again.
+- **Encryption key** protects authorization codes only (2 minutes); rotating it invalidates codes in flight, nothing else.
+- **Data Protection keys** live in `idp.data_protection_key`; never delete rows (cookies, emailed links and encrypted authenticator keys
+  depend on them). Production should add key encryption at rest (secret manager or certificate).
+- **Lockouts** lift by themselves after 15 minutes; `idp.security_event` shows `SignInFailed` and `AccountLocked` per account.
+- **Restarts and rebuilds** keep accounts, sessions and keys (all in the database), unlike the development Keycloak (DEC-113).
+
 ### Stuck outbox (draft)
 - **Symptoms:** rising outbox age, or `OutboxDeadLetter` alerts.
 - Leases expire on their own: a crashed worker's batch is picked up by another after `lease_expires_at`.

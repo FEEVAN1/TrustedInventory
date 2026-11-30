@@ -32,7 +32,8 @@ public sealed class JwtReauthVerifier(
             ?? throw Reauth("The identity provider configuration is unavailable.");
 
         var parameters = options.TokenValidationParameters.Clone();
-        parameters.IssuerSigningKeys = metadata.SigningKeys;
+        // The provider's keys plus any configured statically, such as the in-house issuer's (DEC-114).
+        parameters.IssuerSigningKeys = metadata.SigningKeys.Concat(options.TokenValidationParameters.IssuerSigningKeys ?? []).ToList();
         var audiences = configuration.GetSection("Auth:ReauthAudiences").Get<string[]>() is { Length: > 0 } configured
             ? configured
             : [options.Audience ?? parameters.ValidAudience];

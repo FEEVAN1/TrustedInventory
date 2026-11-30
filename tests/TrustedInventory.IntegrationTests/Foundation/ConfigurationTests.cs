@@ -20,6 +20,11 @@ public sealed class ConfigurationTests(ApiFixture fx)
     [InlineData("Paging:CursorKey")]
     [InlineData("Auth:Authority")]
     [InlineData("Auth:Audience")]
+    [InlineData("ConnectionStrings:Identity")]
+    [InlineData("Identity:Issuer")]
+    [InlineData("Identity:SigningKey")]
+    [InlineData("Identity:EncryptionKey")]
+    [InlineData("Identity:LoginUrl")]
     public void Startup_refuses_to_run_without_a_required_setting(string key)
     {
         using var factory = fx.Factory.WithWebHostBuilder(web => web.UseSetting(key, ""));

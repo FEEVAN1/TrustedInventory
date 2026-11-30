@@ -12,6 +12,49 @@ x-dotnet-build: &dotnet-build
   context: .
   dockerfile: deploy/dotnet.Dockerfile
 
+# Settings the API and the worker share (merged into both).
+x-app-settings: &app-settings
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__App: Host=db;Database=trustedinventory;Username=ti_app;Password=${TI_APP_PASSWORD}
+  ConnectionStrings__Platform: Host=db;Database=trustedinventory;Username=ti_platform;Password=${TI_PLATFORM_PASSWORD}
+  ConnectionStrings__Control: Host=db;Database=trustedinventory;Username=ti_control;Password=${TI_CONTROL_PASSWORD}
+  Paging__CursorKey: ${TI_CURSOR_KEY:?set in .env}
+  # SIMULATED object store shared by API and worker (DEC-061; production storage is D06).
+  Storage__Directory: /data/objects-simulated
+  Storage__LinkKey: ${TI_LINK_KEY:?set in .env}
+  # Billing provider (DEC-068): the labelled simulator by default; "paystack" only with a Paystack TEST key for the owner's
+  # test-mode run (docs/paystack-sandbox.md). Startup refuses live keys and live checkout.
+  Billing__Provider: ${TI_BILLING_PROVIDER:-simulator}
+  Billing__Paystack__SecretKey: ${TI_PAYSTACK_SECRET_KEY:-}
+  Billing__ReturnUrl: http://localhost:5173/billing/return
+  # Simulator webhook signing secret and inbox payload key (DEC-064); both API and worker need them.
+  Billing__Simulator__SigningSecret: ${TI_BILLING_SIM_SECRET:?set in .env}
+  Billing__InboxKey: ${TI_INBOX_KEY:?set in .env}
+  # Invitation token key (IAM-002); the API and the worker both register the team services.
+  Invitations__TokenKey: ${TI_INVITATION_KEY:?set in .env}
+  # S3 lifecycle and service (DEC-070, DEC-072, DEC-073, DEC-074): proposed defaults until the owner approves them.
+  Lifecycle__ExportWindowDays: "90"
+  Lifecycle__BackupRetentionDays: "35"
+  # Development only (DEC-092): screens resolve row names one request each, so fast browser runs exceed 120 a minute; the
+  # production budget is an open owner decision (DEC-073) and should weigh that fan-out.
+  RateLimit__HumanPerMinute: "600"
+  RateLimit__ServicePerMinute: "600"
+  RateLimit__PerIdentityPerMinute: "1200"
+  # Development only (DEC-088): browser tests start real workspaces; production keeps the default of 3 per identity per day (ONB-007).
+  Saas__Abuse__SignupsPerIdentityPerDay: "50"
+  Support__Contact: ${TI_SUPPORT_CONTACT:-Not configured}
+  Auth__Authority: http://localhost:8080/realms/trustedinventory
+  Auth__MetadataAddress: http://keycloak:8080/realms/trustedinventory/.well-known/openid-configuration
+  Auth__Audience: trustedinventory-api
+  # Re-authentication ID tokens are addressed to the web client (DEC-009, DEC-086: found by the browser approval run).
+  Auth__ReauthAudiences__0: trustedinventory-api
+  Auth__ReauthAudiences__1: trustedinventory-pwa
+  Auth__RequireHttpsMetadata: "false"
+  Platform__AdministratorSubjects__0: 00000000-0000-4000-8000-000000000001
+  # Synthetic platform billing operator (DEC-089): a separate person from the operations administrator.
+  Platform__BillingSubjects__0: 00000000-0000-4000-8000-000000000005
+  Cors__AllowedOrigins__0: http://localhost:5173
+
 services:
   db:
     image: postgres:16.10
@@ -37,6 +80,7 @@ services:
       TI_APP_PASSWORD: ${TI_APP_PASSWORD:?set in .env}
       TI_PLATFORM_PASSWORD: ${TI_PLATFORM_PASSWORD:?set in .env}
       TI_CONTROL_PASSWORD: ${TI_CONTROL_PASSWORD:?set in .env}
+      TI_IDENTITY_PASSWORD: ${TI_IDENTITY_PASSWORD:?set in .env}
     depends_on:
       db: { condition: service_healthy }
 
@@ -100,47 +144,17 @@ services:
   api:
     build: { <<: *dotnet-build, target: api }
     image: trustedinventory-api:dev
-    environment: &app-settings
-      ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__App: Host=db;Database=trustedinventory;Username=ti_app;Password=${TI_APP_PASSWORD}
-      ConnectionStrings__Platform: Host=db;Database=trustedinventory;Username=ti_platform;Password=${TI_PLATFORM_PASSWORD}
-      ConnectionStrings__Control: Host=db;Database=trustedinventory;Username=ti_control;Password=${TI_CONTROL_PASSWORD}
-      Paging__CursorKey: ${TI_CURSOR_KEY:?set in .env}
-      # SIMULATED object store shared by API and worker (DEC-061; production storage is D06).
-      Storage__Directory: /data/objects-simulated
-      Storage__LinkKey: ${TI_LINK_KEY:?set in .env}
-      # Billing provider (DEC-068): the labelled simulator by default; "paystack" only with a Paystack TEST key for the owner's
-      # test-mode run (docs/paystack-sandbox.md). Startup refuses live keys and live checkout.
-      Billing__Provider: ${TI_BILLING_PROVIDER:-simulator}
-      Billing__Paystack__SecretKey: ${TI_PAYSTACK_SECRET_KEY:-}
-      Billing__ReturnUrl: http://localhost:5173/billing/return
-      # Simulator webhook signing secret and inbox payload key (DEC-064); both API and worker need them.
-      Billing__Simulator__SigningSecret: ${TI_BILLING_SIM_SECRET:?set in .env}
-      Billing__InboxKey: ${TI_INBOX_KEY:?set in .env}
-      # Invitation token key (IAM-002); the API and the worker both register the team services.
-      Invitations__TokenKey: ${TI_INVITATION_KEY:?set in .env}
-      # S3 lifecycle and service (DEC-070, DEC-072, DEC-073, DEC-074): proposed defaults until the owner approves them.
-      Lifecycle__ExportWindowDays: "90"
-      Lifecycle__BackupRetentionDays: "35"
-      # Development only (DEC-092): screens resolve row names one request each, so fast browser runs exceed 120 a minute; the
-      # production budget is an open owner decision (DEC-073) and should weigh that fan-out.
-      RateLimit__HumanPerMinute: "600"
-      RateLimit__ServicePerMinute: "600"
-      RateLimit__PerIdentityPerMinute: "1200"
-      # Development only (DEC-088): browser tests start real workspaces; production keeps the default of 3 per identity per day (ONB-007).
-      Saas__Abuse__SignupsPerIdentityPerDay: "50"
-      Support__Contact: ${TI_SUPPORT_CONTACT:-Not configured}
-      Auth__Authority: http://localhost:8080/realms/trustedinventory
-      Auth__MetadataAddress: http://keycloak:8080/realms/trustedinventory/.well-known/openid-configuration
-      Auth__Audience: trustedinventory-api
-      # Re-authentication ID tokens are addressed to the web client (DEC-009, DEC-086: found by the browser approval run).
-      Auth__ReauthAudiences__0: trustedinventory-api
-      Auth__ReauthAudiences__1: trustedinventory-pwa
-      Auth__RequireHttpsMetadata: "false"
-      Platform__AdministratorSubjects__0: 00000000-0000-4000-8000-000000000001
-      # Synthetic platform billing operator (DEC-089): a separate person from the operations administrator.
-      Platform__BillingSubjects__0: 00000000-0000-4000-8000-000000000005
-      Cors__AllowedOrigins__0: http://localhost:5173
+    environment:
+      <<: *app-settings
+      # In-house identity (DEC-114): accounts, second factors and the OIDC issuer, API only. Keys and passwords come from .env.
+      ConnectionStrings__Identity: Host=db;Database=trustedinventory;Username=ti_identity;Password=${TI_IDENTITY_PASSWORD}
+      Identity__Issuer: http://localhost:8081/
+      Identity__SigningKey: ${TI_IDENTITY_SIGNING_KEY:?set in .env}
+      Identity__EncryptionKey: ${TI_IDENTITY_ENCRYPTION_KEY:?set in .env}
+      Identity__LoginUrl: http://localhost:5173/login
+      # SYNTHETIC users (alice, quinn, bob, platform-admin, billing-operator) with the development password and seed (AGT-004).
+      Identity__SyntheticUsers__Password: ${TI_DEV_USER_PASSWORD:?set in .env}
+      Identity__SyntheticUsers__OtpSecret: ${TI_DEV_OTP_SECRET:?set in .env}
     volumes: [objects:/data/objects-simulated]
     ports: ["8081:8080"]
     depends_on:

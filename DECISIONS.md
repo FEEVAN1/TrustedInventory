@@ -2312,3 +2312,24 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   `docs/permissions.md`, derived requirements IDN-001 to IDN-008, AT-IDN-01 and AT-UI-19 in `docs/requirement-test-matrix.csv` (Planned).
   The contract-first operations are listed as not yet mapped in `ContractConformanceTests`, each naming the stage that maps it; the test
   fails if one stays listed after it is mapped. Owner decision D02 is recorded as decided.
+- **Stage 2 (30 Nov 2026): schema, token server, sign-in.**
+  - **Data:** `db/bootstrap/0004_identity.sql` (role `ti_identity`, schema `idp`) and `db/migrations/0036_identity.sql` (accounts,
+    OpenIddict tables, security log, Data Protection keys), generated from the EF model and then constrained; `TI_IDENTITY_PASSWORD`.
+  - **Packages:** Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.14 and OpenIddict 7.8.0 (the newest release on EF Core
+    10.0.14; 7.9 needs 10.0.15).
+  - **Layering:** the EF model, entities and security log are in Infrastructure; everything that needs ASP.NET Core (the user store
+    with Data Protection, the cookie, OpenIddict's server, endpoints) is in the API, so the worker does not take on the web framework.
+  - **Stronger than Identity's defaults:** the authenticator key is encrypted with Data Protection and recovery codes are stored as
+    SHA-256 hashes (Identity stores both in plain text); an accepted code is refused again for 150 seconds; PKCE is S256 only.
+  - **Endpoints:** `/connect/authorize`, `/connect/token`, `/connect/endsession` and the sign-in steps `signIn`, `verifySecondFactor`,
+    `getAccountSession`, `signOut`. A forced sign-in (`prompt=login`, `max_age`) sends the browser to `Identity:LoginUrl` with a way
+    back that leaves those parameters out, so it cannot loop. The token endpoint checks the account again before redeeming a code.
+  - **Both issuers for now:** JwtBearer and the re-authentication check accept the in-house issuer and key next to Keycloak's until
+    stage 6. Rate limits: anonymous identity routes get 30 requests a minute per address (`RateLimit:AccountPerMinute`); a token counts
+    as a service principal only with `client_id` and no `amr`, since in-house tokens carry `client_id` for people too.
+  - **Compose:** the settings shared by the API and the worker moved to `x-app-settings`, so identity keys reach the API only.
+  - **Fix found by the full suite:** the first version built a new connection pool for every identity database context and exhausted
+    PostgreSQL connections (49 failing tests); the pool is now one singleton per host.
+  - **Evidence:** `IdentityServerTests` (10) on PostgreSQL 16; full suites 312 unit and 335 integration passing (1 opt-in skipped);
+    contract lint valid; on the Compose stack alice signed in with password and code, got tokens from `http://localhost:8081/` with
+    `amr` pwd and otp, and read `/me` and tenant A's warehouses.

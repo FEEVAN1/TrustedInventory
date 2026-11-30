@@ -310,7 +310,7 @@ paths:
       tags:
         - Account
       summary: Sign in with username or email and password
-      description: Public. Starts a sign-in and sets the short-lived sign-in cookie; the returned step says what comes next (confirm email, enrol an authenticator, or enter a code). Wrong credentials are 401 INVALID_CREDENTIALS; after five failures in a row the account is locked for 15 minutes (403 ACCOUNT_LOCKED). Requests must come from an allowed origin and carry the antiforgery header (IDN-004).
+      description: Public. Starts a sign-in and sets the short-lived sign-in cookie; the returned step says what comes next (confirm email, enrol an authenticator, or enter a code). Wrong credentials are 401 INVALID_CREDENTIALS; after five failures in a row the account is locked for 15 minutes (403 ACCOUNT_LOCKED). Requests must carry the header X-Requested-With with the value TrustedInventory and, when they send an Origin, come from an allowed origin (IDN-004).
       x-permission: none
       x-access: none
       x-requirements:

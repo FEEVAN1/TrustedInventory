@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,6 +21,21 @@ public sealed class ApiFixture : IAsyncLifetime
     private const string PlatformPassword = "test-platform-password";
     private const string MigratorPassword = "test-migrator-password";
     private const string ControlPassword = "test-control-password";
+    private const string IdentityPassword = "test-identity-password";
+
+    /// <summary>In-house issuer of this host (DEC-114): the test server's own address, as a browser would see it.</summary>
+    public const string IdentityIssuer = "http://localhost/";
+    public const string LoginUrl = "http://localhost:5173/login";
+    public const string WebClientId = "trustedinventory-pwa";
+    public const string WebRedirectUri = "http://localhost:5173/callback";
+    public const string ReauthRedirectUri = "http://localhost:5173/reauth.html";
+
+    /// <summary>SYNTHETIC password and authenticator seed of the seeded users (alice, quinn, bob, platform-admin, billing-operator).</summary>
+    public const string SyntheticPassword = "test-synthetic-user-password";
+    public const string SyntheticOtpSecret = "test-synthetic-otp-seed-0123456789";
+
+    private static readonly byte[] IdentitySigningKey = RSA.Create(2048).ExportPkcs8PrivateKey();
+
 
     /// <summary>Synthetic simulator webhook secret (DEC-064); never a real provider secret.</summary>
     public const string SimulatorSecret = "test-simulator-signing-secret-0123456789";
@@ -37,6 +53,7 @@ public sealed class ApiFixture : IAsyncLifetime
     public string PlatformConnection => Connection("ti_platform", PlatformPassword);
     public string MigratorConnection => Connection("ti_migrator", MigratorPassword);
     public string ControlConnection => Connection("ti_control", ControlPassword);
+    public string IdentityConnection => Connection("ti_identity", IdentityPassword);
 
     public WebApplicationFactory<Program> Factory => _factory ?? throw new InvalidOperationException("Fixture not started.");
 
@@ -51,6 +68,7 @@ public sealed class ApiFixture : IAsyncLifetime
             ["ti_app"] = AppPassword,
             ["ti_platform"] = PlatformPassword,
             ["ti_control"] = ControlPassword,
+            ["ti_identity"] = IdentityPassword,
         }, TextWriter.Null);
         await new MigrationRunner(MigratorConnection, TextWriter.Null).ApplyAsync();
         Seed = await SeedData.CreateAsync(SuperuserConnection);
@@ -61,6 +79,20 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("ConnectionStrings:App", AppConnection);
             web.UseSetting("ConnectionStrings:Platform", PlatformConnection);
             web.UseSetting("ConnectionStrings:Control", ControlConnection);
+            web.UseSetting("ConnectionStrings:Identity", IdentityConnection);
+            web.UseSetting("Identity:Issuer", IdentityIssuer);
+            web.UseSetting("Identity:SigningKey", Convert.ToBase64String(IdentitySigningKey));
+            web.UseSetting("Identity:EncryptionKey", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 151)).ToArray()));
+            web.UseSetting("Identity:LoginUrl", LoginUrl);
+            web.UseSetting("Identity:Clients:0:ClientId", WebClientId);
+            web.UseSetting("Identity:Clients:0:DisplayName", "TrustedInventory web app (test)");
+            web.UseSetting("Identity:Clients:0:RedirectUris:0", WebRedirectUri);
+            web.UseSetting("Identity:Clients:0:RedirectUris:1", ReauthRedirectUri);
+            web.UseSetting("Identity:Clients:0:PostLogoutRedirectUris:0", "http://localhost:5173/");
+            web.UseSetting("Identity:SyntheticUsers:Password", SyntheticPassword);
+            web.UseSetting("Identity:SyntheticUsers:OtpSecret", SyntheticOtpSecret);
+            web.UseSetting("Cors:AllowedOrigins:0", "http://localhost:5173");
+            web.UseSetting("RateLimit:AccountPerMinute", "100000");
             web.UseSetting("Platform:BillingSubjects:0", SeedData.PlatformBilling);
             web.UseSetting("Billing:Simulator:SigningSecret", SimulatorSecret);
             web.UseSetting("Billing:InboxKey", Convert.ToBase64String(InboxKey));
@@ -68,6 +100,9 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Invitations:TokenKey", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 101)).ToArray()));
             web.UseSetting("Auth:Authority", TestTokens.Issuer);
             web.UseSetting("Auth:Audience", TestTokens.Audience);
+            // As in the Compose stack: re-authentication ID tokens are addressed to the web client (DEC-086, DEC-114).
+            web.UseSetting("Auth:ReauthAudiences:0", TestTokens.Audience);
+            web.UseSetting("Auth:ReauthAudiences:1", WebClientId);
             web.UseSetting("Platform:AdministratorSubjects:0", SeedData.PlatformAdmin);
             web.UseSetting("RateLimit:PermitsPerMinute", "100000");
             web.UseSetting("RateLimit:HumanPerMinute", "100000");

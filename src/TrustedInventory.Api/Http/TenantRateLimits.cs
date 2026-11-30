@@ -21,11 +21,15 @@ public static class TenantRateLimits
         var anonymous = config.GetValue("RateLimit:PermitsPerMinute", 600);
         var identity = config.GetValue("RateLimit:PerIdentityPerMinute", 1200);
         var device = config.GetValue("RateLimit:DevicePerMinute", 120);
+        var account = config.GetValue("RateLimit:AccountPerMinute", 30);
         var perTenant = PartitionedRateLimiter.Create<HttpContext, string>(http =>
         {
             // Device ingestion has its own budget per credential (SOP-001: telemetry is configured separately from people).
             if (DeviceKey(http) is { } deviceKey)
                 return Window(deviceKey, device);
+            // Sign-in steps and the OIDC endpoints have a tighter budget per address (IDN-004), on top of account lockout.
+            if (IsIdentityRoute(http) && http.User.FindFirst("sub") is null)
+                return Window($"acct|{http.Connection.RemoteIpAddress}", account);
             var (key, limit) = Partition(http, human, service, anonymous);
             return Window(key, limit);
         });
@@ -49,6 +53,9 @@ public static class TenantRateLimits
             : "dev|invalid";
     }
 
+    private static bool IsIdentityRoute(HttpContext http) =>
+        http.Request.Path.StartsWithSegments("/api/v1/account") || http.Request.Path.StartsWithSegments("/connect");
+
     private static RateLimitPartition<string> Window(string key, int limit) =>
         RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
@@ -70,7 +77,9 @@ public static class TenantRateLimits
         var tenant = http.Request.Headers[TenantContextMiddleware.TenantHeader].FirstOrDefault() is { } t && Guid.TryParse(t, out var id)
             ? id.ToString("N")
             : "none";
-        return http.User.FindFirst(ServiceClaim) is not null
+        // A service principal has a client id and no human sign-in method; the in-house issuer puts client_id into people's tokens
+        // too (DEC-114), but those always carry amr.
+        return http.User.FindFirst(ServiceClaim) is not null && http.User.FindFirst("amr") is null
             ? ($"svc|{tenant}|{subject}", service)
             : ($"user|{tenant}|{subject}", human);
     }

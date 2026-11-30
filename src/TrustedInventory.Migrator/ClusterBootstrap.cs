@@ -23,6 +23,7 @@ public static class ClusterBootstrap
                 "0001_control_plane" => "ti_control",
                 "0002_purge" => "ti_purger",
                 "0003_metrics" => "ti_metrics_reader",
+                "0004_identity" => "ti_identity",
                 _ => throw new InvalidOperationException($"Bootstrap script {script.Id} has no applied-marker role."),
             };
             await using var exists = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @r)", conn);
@@ -36,7 +37,7 @@ public static class ClusterBootstrap
 
         foreach (var (role, password) in rolePasswords)
         {
-            if (role is not ("ti_migrator" or "ti_app" or "ti_platform" or "ti_control"))
+            if (role is not ("ti_migrator" or "ti_app" or "ti_platform" or "ti_control" or "ti_identity"))
                 throw new ArgumentException($"Unexpected login role {role}.", nameof(rolePasswords));
             // Identifiers come from the allowlist above; the password is a quoted literal.
             await using var cmd = new NpgsqlCommand(

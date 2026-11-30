@@ -38,6 +38,11 @@ public enum ErrorCode
     PlanLimitReached,
     DowngradeBlocked,
     RetentionBlocked,
+    // In-house identity (DEC-114).
+    InvalidCredentials,
+    AccountLocked,
+    UsernameTaken,
+    LinkInvalid,
 }
 
 public static class ErrorCodes
@@ -68,15 +73,15 @@ public class AppException(ErrorCode code, string detail, IReadOnlyList<FieldErro
     public static int StatusOf(ErrorCode code) => code switch
     {
         ErrorCode.MalformedRequest or ErrorCode.InvalidCursor or ErrorCode.IdempotencyKeyRequired => 400,
-        ErrorCode.Unauthenticated => 401,
+        ErrorCode.Unauthenticated or ErrorCode.InvalidCredentials => 401,
         ErrorCode.Forbidden or ErrorCode.ReauthRequired or ErrorCode.SubscriptionRestricted or ErrorCode.TenantSecuritySuspended
-            or ErrorCode.FeatureNotEnabled => 403,
+            or ErrorCode.FeatureNotEnabled or ErrorCode.AccountLocked => 403,
         ErrorCode.NotFound => 404,
         ErrorCode.VersionConflict => 412,
         ErrorCode.PreconditionRequired => 428,
         ErrorCode.ValidationFailed or ErrorCode.OverReceipt or ErrorCode.IncompatibleBin or ErrorCode.BarcodeConflict
             or ErrorCode.UnknownBarcode or ErrorCode.MissingMedicalEvidence or ErrorCode.ReleaseIneligible or ErrorCode.DuplicateSerial
-            or ErrorCode.ReturnExceedsShipped => 422,
+            or ErrorCode.ReturnExceedsShipped or ErrorCode.LinkInvalid => 422,
         ErrorCode.RateLimited => 429,
         ErrorCode.ServiceUnavailable => 503,
         _ => 409,

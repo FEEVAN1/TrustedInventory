@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http.Json;
 using TrustedInventory.Api.Endpoints;
 using TrustedInventory.Api.Http;
+using TrustedInventory.Api.Identity;
 using TrustedInventory.Api.Security;
 using TrustedInventory.Application;
 using TrustedInventory.Application.Common;
@@ -31,6 +32,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(config);
 builder.Services.AddApiAuthentication(config);
+builder.Services.AddInHouseIdentity(config, builder.Environment); // DEC-114: accounts, second factors and the OIDC issuer
 builder.Services.AddScoped<HttpCallerAccessor>();
 builder.Services.AddScoped<ICallerAccessor>(sp => sp.GetRequiredService<HttpCallerAccessor>());
 builder.Services.AddTeamInfrastructure(config);
@@ -50,8 +52,11 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var allowedOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+// Credentials (the ti_signin cookie, DEC-114) are allowed for the listed origins only; bearer calls are unaffected.
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(allowedOrigins)
-    .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key", TenantContextMiddleware.TenantHeader, "X-Correlation-Id")
+    .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key", TenantContextMiddleware.TenantHeader, "X-Correlation-Id",
+        AccountEndpoints.BrowserHeader)
+    .AllowCredentials()
     .WithExposedHeaders("ETag", "Location", "Retry-After", "Content-Disposition")
     .WithMethods("GET", "POST", "PATCH")));
 
@@ -90,6 +95,8 @@ var api = app.MapGroup("/api/v1").RequireAuthorization();
 // Contract policies (x-access, x-entitlement, x-quota) attach by operationId after each endpoint is named.
 ((IEndpointConventionBuilder)api).Finally(OperationPolicyConvention.Apply);
 api.MapIdentityEndpoints();   // GET /me: authenticated, no tenant context
+api.MapAccountEndpoints();    // /account/*: sign-in steps of the in-house identity (DEC-114), before any token exists
+app.MapAuthorizationEndpoints(); // /connect/*: OIDC protocol endpoints of the in-house issuer (DEC-114)
 api.MapSaasSignupEndpoints(); // signup, provisioning status, public plans: before any tenant exists
 api.MapInvitationAcceptance(); // POST /invitations/accept: authenticated, not yet a member
 api.MapBillingWebhookEndpoints(); // POST /webhooks/billing/{provider}: signature-authenticated, no token or tenant (DEC-064)
