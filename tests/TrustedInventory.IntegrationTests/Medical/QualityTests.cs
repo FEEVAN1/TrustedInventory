@@ -152,11 +152,12 @@ public sealed class QualityTests(ApiFixture fx)
     [Trait("Requirement", "MED-003")]
     public async Task On_the_expiry_day_in_the_warehouse_time_zone_a_lot_is_blocked_while_a_day_earlier_it_is_not()
     {
-        // Kiritimati (UTC+14) is always one calendar day ahead of Pago Pago (UTC-11): the same lot expires "today" in one and
-        // "tomorrow" in the other at the same instant, so the boundary is evaluated in each warehouse's own zone.
+        // Kiritimati (UTC+14) is always ahead of Pago Pago (UTC-11) by one calendar day, or by two for the hour each day when the
+        // 25-hour gap spans two midnights (10:00-11:00 UTC). Either way the same lot expires "today" in one zone and later in the other at
+        // the same instant, so the boundary is evaluated in each warehouse's own zone.
         const string ahead = "Pacific/Kiritimati", behind = "Pacific/Pago_Pago";
         var expiry = Today(ahead);
-        Assert.Equal(expiry, Today(behind).AddDays(1));
+        Assert.True(Today(behind) < expiry);
 
         var late = await MedicalWorld.CreateAsync(fx, "qa-tz-ahead", ahead);
         var early = await MedicalWorld.CreateAsync(fx, "qa-tz-behind", behind);
