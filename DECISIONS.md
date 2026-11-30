@@ -2422,3 +2422,16 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
     password and code, the token names `http://localhost:8081/` with `amr` pwd and otp, `/me` answers, tenant A is refused and tenant
     B answers. Browser re-checks after the change: approvals (re-authentication), create account, account recovery and security
     headers pass at both widths (12 of 12). The Keycloak container was removed from the development machine.
+
+## DEC-115 Sign-in rate budget: 120 requests a minute per address (M6, IDN-004; resolves the open item of DEC-114 stage 5)
+- **Status:** Adopted (owner decision, 30 Nov 2026: "set the production sign-in rate limit to 120").
+- **Conflict:** the anonymous identity routes (`/api/v1/account/*`, `/connect/*`) had a budget of 30 requests a minute per address,
+  one of the controls against password guessing (IDN-004). One sign-in is about six requests (session, password, code, authorize twice,
+  token), so about five people behind one office address could sign in per minute, and a refusal on the authorization redirect shows the
+  browser a bare JSON error. Raising the budget lets more guesses through per address.
+- **Resolution:** the default (`TenantRateLimits.DefaultAccountPerMinute`, configuration `RateLimit:AccountPerMinute`) is 120, about
+  twenty sign-ins a minute per address. Guessing stays bounded where it matters: each account locks for 15 minutes after five wrong
+  passwords or codes, and a token still needs a current authenticator code or an unused recovery code. Development Compose keeps 300
+  for the browser tests.
+- **Evidence:** `IdentityServerTests.Sign_in_routes_allow_120_requests_a_minute_per_address_by_default`: 120 requests pass and the
+  121st is 429 `RATE_LIMITED`.

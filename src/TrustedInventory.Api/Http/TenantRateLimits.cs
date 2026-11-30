@@ -14,6 +14,13 @@ public static class TenantRateLimits
 {
     public const string ServiceClaim = "client_id";
 
+    /// <summary>
+    /// Requests a minute per address on the anonymous identity routes unless configured (owner decision, DEC-115): one sign-in is
+    /// about six requests, and a warehouse's handhelds often share one office address at the start of a shift. Account lockout still
+    /// limits guessing per account.
+    /// </summary>
+    public const int DefaultAccountPerMinute = 120;
+
     public static PartitionedRateLimiter<HttpContext> Create(IConfiguration config)
     {
         var human = config.GetValue("RateLimit:HumanPerMinute", 120);
@@ -21,7 +28,7 @@ public static class TenantRateLimits
         var anonymous = config.GetValue("RateLimit:PermitsPerMinute", 600);
         var identity = config.GetValue("RateLimit:PerIdentityPerMinute", 1200);
         var device = config.GetValue("RateLimit:DevicePerMinute", 120);
-        var account = config.GetValue("RateLimit:AccountPerMinute", 30);
+        var account = config.GetValue("RateLimit:AccountPerMinute", DefaultAccountPerMinute);
         var perTenant = PartitionedRateLimiter.Create<HttpContext, string>(http =>
         {
             // Device ingestion has its own budget per credential (SOP-001: telemetry is configured separately from people).
