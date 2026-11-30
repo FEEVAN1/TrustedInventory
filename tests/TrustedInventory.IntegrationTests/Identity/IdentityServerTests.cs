@@ -4,11 +4,13 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TrustedInventory.Api.Http;
 using TrustedInventory.Api.Identity;
 using TrustedInventory.Application.Administration;
 using TrustedInventory.Application.Errors;
@@ -27,6 +29,26 @@ public sealed class IdentityServerTests(ApiFixture fx)
 {
     private static readonly byte[] SeededKey = Encoding.UTF8.GetBytes(ApiFixture.SyntheticOtpSecret);
     private static readonly Guid Alice = Guid.Parse("00000000-0000-4000-8000-000000000002");
+
+    /// <summary>
+    /// The production budget of the anonymous identity routes (DEC-115): 120 requests a minute per address unless configured, then
+    /// 429 RATE_LIMITED. The fixture raises every budget, so this host uses the default value explicitly. The window starts with the
+    /// first request, so these quick requests all fall in one window.
+    /// </summary>
+    [Fact]
+    [Trait("Requirement", "IDN-004")]
+    public async Task Sign_in_routes_allow_120_requests_a_minute_per_address_by_default()
+    {
+        Assert.Equal(120, TenantRateLimits.DefaultAccountPerMinute);
+        using var factory = fx.Factory.WithWebHostBuilder(web =>
+            web.UseSetting("RateLimit:AccountPerMinute", TenantRateLimits.DefaultAccountPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var client = factory.CreateClient();
+        for (var i = 0; i < TenantRateLimits.DefaultAccountPerMinute; i++)
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/account/session")).StatusCode);
+        var refused = await client.GetAsync("/api/v1/account/session");
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.Equal("RATE_LIMITED", (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+    }
 
     [Fact]
     [Trait("Requirement", "IDN-001")]

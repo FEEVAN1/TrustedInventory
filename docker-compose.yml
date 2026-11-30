@@ -123,7 +123,7 @@ services:
       Identity__SyntheticUsers__Password: ${TI_DEV_USER_PASSWORD:?set in .env}
       Identity__SyntheticUsers__OtpSecret: ${TI_DEV_OTP_SECRET:?set in .env}
       # Development only (DEC-114 stage 5): every browser test signs in from this one address, and one sign-in is about six requests;
-      # the default of 30 a minute per address refused them. The production value is an owner decision (shared office addresses).
+      # a full run needs more than the production default of 120 a minute per address (DEC-115).
       RateLimit__AccountPerMinute: "300"
     volumes: [objects:/data/objects-simulated]
     ports: ["8081:8080"]
