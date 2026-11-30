@@ -1,5 +1,5 @@
 // AT-UI-02 (UI-SCREENS, UI-002, SUI-001, DEC-085): every screen in the menu loads against the running stack without a failure state, and
-// the catalog, locations, audit and export screens complete a real write. Signed in through Keycloak as the synthetic owner alice.
+// the catalog, locations, audit and export screens complete a real write. Signed in through the sign-in page as the synthetic owner alice.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { api, call, retireLeftoverWarehouses, signInAs, tenantA, token } from "./support";

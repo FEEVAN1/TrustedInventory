@@ -4,11 +4,11 @@
 // a separate person, is refused workspaces, drafts a plan version and adds a test-currency price that customers never see, and reads
 // billing tasks and webhook events. Every page passes the WCAG A and AA rules. The workspace acted on is one AT-UI-10 created.
 import { expect, test, type Page } from "@playwright/test";
-import { asOtherUser, axeViolations, keycloakLogin } from "./support";
+import { asOtherUser, axeViolations, login } from "./support";
 
 async function openConsole(page: Page, user: string): Promise<void> {
   await page.goto("/platform");
-  await keycloakLogin(page, user, () => page.getByRole("button", { name: "Sign in" }).click());
+  await login(page, user, () => page.getByRole("button", { name: "Sign in" }).click());
   await expect(page).toHaveURL(/\/platform$/);
   await expect(page.getByText("TrustedInventory platform")).toBeVisible();
 }

@@ -1,11 +1,11 @@
 import { defineConfig } from "@playwright/test";
 
-// Browser evidence (AT-UI-01, DEC-082) against the Docker Compose development stack: web on 5173, API on 8081, Keycloak on 8080.
+// Browser evidence (AT-UI-01, DEC-082) against the Docker Compose development stack: web on 5173, API (and its sign-in issuer, DEC-114) on 8081.
 export default defineConfig({
   testDir: "./e2e",
   timeout: 300_000,
   retries: 0,
-  // One browser at a time: every sign-in uses the shared synthetic user's one-time code, which Keycloak accepts once per window.
+  // One browser at a time: the synthetic users share one authenticator seed, and an account's last accepted code is refused again.
   workers: 1,
   reporter: [["list"]],
   use: {

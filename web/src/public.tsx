@@ -81,9 +81,10 @@ function SignupLink({ plan, className, children }: { plan?: string; className?: 
   return <a className={className} href={href} onClick={click}>{children}</a>;
 }
 
-function PublicHeader() {
+/** The public navbar, also on the sign-in and account pages (DEC-114), so nobody is left on a page with no way back. */
+export function PublicHeader() {
   const open = useContext(OpenSignup);
-  // "Create account" opens the signup dialog (DEC-110); the account form itself stays on the identity provider's own page.
+  // "Create account" opens the signup dialog (DEC-110), which leads to the account form when the visitor has no account yet.
   const createAccountHere = () => { if (open) open(); else location.assign("/signup"); };
   return (
     <header className="public-header">
@@ -101,7 +102,7 @@ function PublicHeader() {
   );
 }
 
-function PublicFooter() {
+export function PublicFooter() {
   return (
     <footer className="site-footer">
       <Brand />
@@ -319,10 +320,10 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
 function SignedOut() {
   return (
     <div className="panel">
-      <p>A workspace belongs to the person who creates it. New here? Create an account: you confirm your email address and set up an
-        authenticator app for one-time codes, then sign in once with both. You then enter your business details here.</p>
+      <p>A workspace belongs to the person who creates it. New here? Create an account: you confirm your email address, then sign in and
+        set up an authenticator app for one-time codes. You then enter your business details here.</p>
       <p className="actions">
-        <button type="button" onClick={() => void createAccount("/signup")}>Create account</button>
+        <button type="button" onClick={() => createAccount("/signup")}>Create account</button>
         <button type="button" className="secondary" onClick={() => void signIn("/signup")}>I already have an account</button>
       </p>
     </div>
@@ -374,7 +375,7 @@ function SignupFailure({ failure, onRetry }: { failure: Failure; onRetry: () => 
   const problem = failure.kind === "problem" ? failure.problem : null;
   if (problem?.status === 403)
     return <div role="alert" className="alert problem" data-testid="failure"><strong>{problem.code}</strong><p>{describe(failure)}</p>
-      <p>Verify your email address with your sign-in provider and make sure multi-factor authentication is on, then sign in again.</p></div>;
+      <p>Confirm your email address and sign in with your password and an authenticator code, then try again.</p></div>;
   if (problem?.status === 429)
     return <div role="alert" className="alert problem" data-testid="failure"><strong>{problem.code}</strong>
       <p>Too many workspaces were started from this account recently. Try again later.</p></div>;

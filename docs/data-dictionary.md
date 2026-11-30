@@ -490,4 +490,70 @@ flag for the tenant selector.
 | `ti_control` | yes | All `cp` tables (no DELETE; no UPDATE on terms_acceptance); `ti.tenant`, `membership`, `role_grant`, `audit_stream`, `usage_counter` (S/I/U); `audit_event` (S/I); `invitation` (S/U). **No** catalog, location or stock privileges. |
 | `cp_access_reader` | no | Owns `cp.tenant_access()`; SELECT on tenant, subscription, entitlement_snapshot |
 | `ti_platform` | yes | Unchanged; no USAGE on schema `cp` |
+| `ti_identity` | yes | Schema `idp` only (DEC-114, bootstrap 0004, migration 0036): full access to accounts and OIDC tables; SELECT and INSERT on `security_event` and `data_protection_key`; nothing on `ti` or `cp` |
 | `ti_purger` | no | Owns `cp.purge_tenant(tenant)` and `cp.replay_deletion(...)` only (bootstrap 0002, migration 0023, DEC-072). SELECT and DELETE on every tenant table except `audit_event`, `audit_checkpoint`, `audit_stream`; SELECT/UPDATE on `ti.tenant`; SELECT/INSERT/UPDATE on `cp.deletion_record`. The functions check the approved `DeletionPending` state in the database; append-only triggers allow DELETE only for this role with the purge marker of the row's tenant. `ti_control` has EXECUTE on both functions and nothing else new. |
+
+## 11. Identity (`idp`, DEC-114)
+
+Created by `db/bootstrap/0004_identity.sql` (schema, role `ti_identity`) and `db/migrations/0036_identity.sql` (tables). Only
+`ti_identity` has privileges here; `ti_app`, `ti_platform` and `ti_control` have none, and `ti_identity` has none on `ti` or `cp`
+(IDN-008). Column shapes follow the EF model in `src/TrustedInventory.Infrastructure/Identity/IdentityDb.cs`; a test reads every entity.
+
+### user
+One account (ASP.NET Core Identity user, no roles). `id` is the OIDC subject used by memberships, audit and the platform subject lists.
+
+| Column | Type | Null | Constraint |
+|--------|------|------|------------|
+| id | uuid | N | PK; the token `sub` |
+| user_name, normalized_user_name | varchar(64) | N | Unique (normalized); lowercase letters, digits, `.`, `_`, `-` |
+| email, normalized_email | varchar(254) | N | Unique (normalized) |
+| email_confirmed | boolean | N | No token is issued before it is true (IDN-002) |
+| display_name | varchar(200) | N | The token `name` |
+| password_hash | text | Y | Identity v3 hash (PBKDF2, salted); never the password |
+| security_stamp, concurrency_stamp | text | Y | A changed stamp ends existing sign-in sessions |
+| two_factor_enabled | boolean | N | True once an authenticator is enrolled (IDN-003) |
+| lockout_end, lockout_enabled, access_failed_count | timestamptz, boolean, integer | Y/N/N | Five failures in a row lock for 15 minutes (IDN-004) |
+| last_one_time_code_hash, last_one_time_code_at | bytea(32), timestamptz | Y | SHA-256 of the last accepted code: refused again within 150 s |
+| version | integer | N | ≥ 1; concurrency version of the security state (contract `PlatformUser.version`) |
+| created_at, password_changed_at, last_sign_in_at | timestamptz | N/Y/Y | |
+| phone_number, phone_number_confirmed | text, boolean | Y/N | Identity columns; unused |
+
+### user_token, user_claim, user_login
+`user_token` holds the authenticator key (encrypted with Data Protection) and the recovery codes (SHA-256 hashes only, IDN-003) under
+login provider `[AspNetUserStore]`. `user_claim` and `user_login` belong to Identity's model and are unused.
+
+### oidc_application, oidc_authorization, oidc_scope, oidc_token
+OpenIddict 7 entities: registered clients (public, code flow with PKCE S256 only), authorizations, scopes and issued tokens (single-use
+authorization codes and their redemption state). Clients are registered at API startup from `Identity:Clients`.
+
+### security_event (append-only)
+| Column | Type | Null | Constraint |
+|--------|------|------|------------|
+| id | uuid | N | PK |
+| occurred_at | timestamptz | N | |
+| event_type | varchar(64) | N | CHECK: `SecurityEventType` (docs/enums.md) |
+| user_id | uuid | Y | Null for a sign-in with an unknown username (the typed name is not stored) |
+| actor_subject | varchar(255) | Y | An administrator acting on someone else's account |
+| reason | varchar(1000) | Y | Required for administrator actions |
+
+`ti_identity` may only SELECT and INSERT (IDN-007). No password, key, code or token is ever written.
+
+### email_outbox (migration 0037)
+Identity emails queued with the change that causes them and sent by the API's mail service (DEC-114 stage 3).
+
+| Column | Type | Null | Constraint |
+|--------|------|------|------------|
+| id | uuid | N | PK |
+| created_at | timestamptz | N | Given up 24 hours later (its link has expired) |
+| kind | varchar(32) | N | CHECK: `EmailKind` (docs/enums.md) |
+| recipient | varchar(254) | N | |
+| user_id | uuid | Y | |
+| protected_content | text | Y | Subject, text and HTML encrypted with Data Protection; cleared when sent or given up (CHECK: null once sent) |
+| attempts, next_attempt_at | integer, timestamptz | N | Back-off 1, 2, 4 ... minutes, at most an hour |
+| sent_at | timestamptz | Y | |
+| last_error | varchar(500) | Y | Error type or SMTP status only, never content |
+
+`ti_identity`: SELECT, INSERT, UPDATE (no DELETE: the table is also the record of what was sent).
+
+### data_protection_key
+The Data Protection key ring (sign-in cookie, emailed link tokens, authenticator key encryption). Keys are only added (SELECT, INSERT).

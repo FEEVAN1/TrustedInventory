@@ -45,6 +45,8 @@ tags:
     description: Liveness and readiness probes (ARC-004).
   - name: Identity
     description: Current principal and tenant memberships.
+  - name: Account
+    description: In-house sign-in, registration, two-factor authentication and recovery (DEC-114). The OIDC protocol endpoints (/connect/*, discovery, keys) are described by the discovery document, not here.
   - name: Platform
     description: Deprecated v2.0 platform routes under /api/v1/platform; replaced by /platform/v1 (DEC-037).
   - name: Administration
@@ -200,6 +202,437 @@ paths:
                 $ref: "#/components/schemas/Me"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/registrations:
+    post:
+      operationId: registerAccount
+      tags:
+        - Account
+      summary: Create an account
+      description: Public. Creates an unconfirmed account and queues a confirmation email. No token is issued until the email is confirmed and an authenticator is enrolled (IDN-002). An email address already registered gets the same 202 and a notice email instead, so the response never reveals which addresses have accounts.
+      x-permission: none
+      x-access: none
+      x-requirements:
+        - IDN-002
+        - IDN-004
+        - ONB-001
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountRegistration"
+      responses:
+        "202":
+          description: Accepted; confirm the email address next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/email-confirmations:
+    post:
+      operationId: confirmEmail
+      tags:
+        - Account
+      summary: Confirm an email address
+      description: Public. Uses the single-use link from the confirmation email. An unknown, used or expired link is 422 LINK_INVALID.
+      x-permission: none
+      x-access: none
+      x-requirements:
+        - IDN-002
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailConfirmation"
+      responses:
+        "200":
+          description: Confirmed; sign in next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/email-confirmations/resend:
+    post:
+      operationId: resendEmailConfirmation
+      tags:
+        - Account
+      summary: Send the confirmation email again
+      description: Public. Always 202, whether or not the address has an unconfirmed account (no account enumeration, IDN-004).
+      x-permission: none
+      x-access: none
+      x-requirements:
+        - IDN-002
+        - IDN-004
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailAddressRequest"
+      responses:
+        "202":
+          description: Accepted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/sign-in:
+    post:
+      operationId: signIn
+      tags:
+        - Account
+      summary: Sign in with username or email and password
+      description: Public. Starts a sign-in and sets the short-lived sign-in cookie; the returned step says what comes next (confirm email, enrol an authenticator, or enter a code). Wrong credentials are 401 INVALID_CREDENTIALS; after five failures in a row the account is locked for 15 minutes (403 ACCOUNT_LOCKED). Requests must carry the header X-Requested-With with the value TrustedInventory and, when they send an Origin, come from an allowed origin (IDN-004).
+      x-permission: none
+      x-access: none
+      x-requirements:
+        - IDN-001
+        - IDN-004
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+      responses:
+        "200":
+          description: Password accepted; next step returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/sign-in/second-factor:
+    post:
+      operationId: verifySecondFactor
+      tags:
+        - Account
+      summary: Enter the authenticator code or a recovery code
+      description: Requires the sign-in cookie. A current six-digit code, or one unused recovery code, completes the sign-in; the browser then returns to the authorization endpoint, which issues the code for tokens with amr pwd and otp. A code is accepted once per 30-second window.
+      x-permission: none
+      x-access: none
+      security:
+        - signInCookie: []
+      x-requirements:
+        - IDN-001
+        - IDN-003
+        - IAM-002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecondFactorRequest"
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/authenticator-setup:
+    get:
+      operationId: getAuthenticatorSetup
+      tags:
+        - Account
+      summary: Get the key for setting up an authenticator app
+      description: Requires the sign-in cookie at the EnrolAuthenticator step. Returns the shared key and its otpauth URI. The key is kept encrypted but does not count until a code from it confirms the enrolment; asking again before that returns the same key.
+      x-permission: none
+      x-access: none
+      security:
+        - signInCookie: []
+      x-requirements:
+        - IDN-003
+      responses:
+        "200":
+          description: Completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthenticatorSetup"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/authenticator:
+    post:
+      operationId: enrolAuthenticator
+      tags:
+        - Account
+      summary: Confirm the authenticator and get recovery codes
+      description: Requires the sign-in cookie at the EnrolAuthenticator step. A valid code from the new key enrols it, completes the sign-in and returns ten single-use recovery codes, shown only this once; only their hashes are stored (IDN-003).
+      x-permission: none
+      x-access: none
+      security:
+        - signInCookie: []
+      x-requirements:
+        - IDN-003
+        - IAM-002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthenticatorEnrolment"
+      responses:
+        "200":
+          description: Enrolled and signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/session:
+    get:
+      operationId: getAccountSession
+      tags:
+        - Account
+      summary: Where this browser is in signing in
+      description: Public. Reports whether this browser has a sign-in in progress or complete, and the next step. Carries no tokens.
+      x-permission: none
+      x-access: none
+      x-requirements:
+        - IDN-001
+      security: []
+      responses:
+        "200":
+          description: Completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSession"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/sign-out:
+    post:
+      operationId: signOut
+      tags:
+        - Account
+      summary: End the sign-in session
+      description: Public and idempotent. Clears the sign-in cookie; the web app also ends its tokens through the end-session endpoint.
+      x-permission: none
+      x-access: none
+      x-requirements:
+        - IDN-001
+      security: []
+      responses:
+        "204":
+          description: Signed out.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/password-reset-requests:
+    post:
+      operationId: requestPasswordReset
+      tags:
+        - Account
+      summary: Email a password reset link
+      description: Public. Always 202; a link valid for one hour is emailed only if the address belongs to an account (no enumeration, IDN-005).
+      x-permission: none
+      x-access: none
+      x-requirements:
+        - IDN-005
+        - IDN-004
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailAddressRequest"
+      responses:
+        "202":
+          description: Accepted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/password-resets:
+    post:
+      operationId: resetPassword
+      tags:
+        - Account
+      summary: Set a new password with a reset link
+      description: Public. Single-use link from the reset email; the authenticator is still required at the next sign-in. Ends every existing sign-in session of the account.
+      x-permission: none
+      x-access: none
+      x-requirements:
+        - IDN-005
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordReset"
+      responses:
+        "200":
+          description: Password changed; sign in next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/security:
+    get:
+      operationId: getAccountSecurity
+      tags:
+        - Account
+      summary: Account security summary for the signed-in user
+      x-permission: authenticated
+      x-access: identity
+      x-requirements:
+        - IDN-003
+        - IDN-007
+      responses:
+        "200":
+          description: Completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSecurity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/password:
+    post:
+      operationId: changePassword
+      tags:
+        - Account
+      summary: Change the password
+      description: Needs the current password (a wrong one counts towards lockout and answers 403 FORBIDDEN). Ends every sign-in session of the account; tokens already issued stay valid until they expire (5 minutes).
+      x-permission: authenticated
+      x-access: identity
+      x-requirements:
+        - IDN-004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChange"
+      responses:
+        "204":
+          description: Changed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /account/recovery-codes:
+    post:
+      operationId: regenerateRecoveryCodes
+      tags:
+        - Account
+      summary: Replace the recovery codes
+      description: Needs a fresh re-authentication (DEC-009). Invalidates every earlier recovery code and returns ten new ones, shown only this once.
+      x-permission: authenticated
+      x-access: identity
+      x-requirements:
+        - IDN-003
+        - IAM-004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecoveryCodesRegeneration"
+      responses:
+        "200":
+          description: Completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "503":
@@ -9513,6 +9946,105 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /platform/v1/users:
+    servers:
+      - url: /
+        description: Platform console routes are served at /platform/v1, outside /api/v1 (DEC-037).
+    get:
+      operationId: listPlatformUsers
+      tags:
+        - PlatformOperations
+      summary: Find user accounts
+      description: Search by username or email for account support. Shows security state only; never passwords, keys or codes.
+      x-permission: platform.identity.manage
+      x-access: platform
+      x-requirements:
+        - IDN-006
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 254
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformUserPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/v1/users/{id}/authenticator-reset:
+    servers:
+      - url: /
+        description: Platform console routes are served at /platform/v1, outside /api/v1 (DEC-037).
+    post:
+      operationId: resetUserAuthenticator
+      tags:
+        - PlatformOperations
+      summary: Reset a user's authenticator
+      description: Account recovery when both the phone and the recovery codes are lost. A platform administrator with a fresh re-authentication and a reason; removes the authenticator and recovery codes, ends the user's sign-in sessions and makes them enrol again at the next sign-in. Recorded as a security event and emailed to the user (IDN-006). Not available for your own account.
+      x-permission: platform.identity.manage
+      x-access: platform
+      x-requirements:
+        - IDN-006
+        - IDN-007
+        - IAM-004
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthenticatorResetRequest"
+      responses:
+        "200":
+          description: Completed.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /platform/v1/tenants/{id}/security-suspension:
     servers:
       - url: /
@@ -10590,7 +11122,12 @@ components:
     oidc:
       type: openIdConnect
       openIdConnectUrl: https://identity.example.invalid/.well-known/openid-configuration
-      description: "Human users: OIDC authorization code with PKCE and MFA; bearer access token (IAM-002). The real issuer is deployment configuration (DEC-002, D02)."
+      description: "Human users: OIDC authorization code with PKCE and MFA; bearer access token (IAM-002). Issued in-house by the platform (DEC-114, resolves D02); the issuer is deployment configuration."
+    signInCookie:
+      type: apiKey
+      in: cookie
+      name: ti_signin
+      description: HttpOnly, SameSite=Strict cookie set by signIn for the steps of one sign-in (DEC-114). Short-lived; never a substitute for the bearer token on other routes.
     deviceCredential:
       type: http
       scheme: bearer
@@ -10766,6 +11303,78 @@ components:
         - Closed
         - Deleted
       description: Effective access, computed per request with LFC-001 precedence (docs/saas-state-matrix.md).
+    AccountRegistration:
+      type: object
+      properties:
+        username:
+          $ref: "#/components/schemas/Username"
+        email:
+          $ref: "#/components/schemas/EmailAddress"
+        displayName:
+          $ref: "#/components/schemas/Name"
+        password:
+          $ref: "#/components/schemas/NewPassword"
+        returnTo:
+          $ref: "#/components/schemas/ReturnPath"
+      required:
+        - username
+        - email
+        - displayName
+        - password
+      additionalProperties: false
+    AccountSecurity:
+      type: object
+      properties:
+        username:
+          $ref: "#/components/schemas/Username"
+        email:
+          $ref: "#/components/schemas/EmailAddress"
+        emailConfirmed:
+          type: boolean
+        authenticatorEnrolled:
+          type: boolean
+        recoveryCodesLeft:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10
+        passwordChangedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        lastSignInAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+      required:
+        - username
+        - email
+        - emailConfirmed
+        - authenticatorEnrolled
+        - recoveryCodesLeft
+    AccountSession:
+      type: object
+      properties:
+        signedIn:
+          type: boolean
+          description: True once both factors were given in this browser.
+        step:
+          oneOf:
+            - $ref: "#/components/schemas/SignInStep"
+            - type: "null"
+          description: Next step of a sign-in in progress; null when there is none.
+        username:
+          oneOf:
+            - $ref: "#/components/schemas/Username"
+            - type: "null"
+        displayName:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+      required:
+        - signedIn
+        - step
     AcknowledgeRequest:
       type: object
       properties:
@@ -11526,6 +12135,41 @@ components:
           format: int64
           minimum: 1
       additionalProperties: false
+    AuthenticatorEnrolment:
+      type: object
+      properties:
+        code:
+          $ref: "#/components/schemas/OneTimeCode"
+      required:
+        - code
+      additionalProperties: false
+    AuthenticatorResetRequest:
+      type: object
+      properties:
+        reason:
+          $ref: "#/components/schemas/Reason"
+        reauthToken:
+          $ref: "#/components/schemas/ReauthToken"
+      required:
+        - reason
+        - reauthToken
+      additionalProperties: false
+    AuthenticatorSetup:
+      type: object
+      properties:
+        sharedKey:
+          type: string
+          minLength: 16
+          maxLength: 128
+          description: Base32 key in groups of four, for typing into an authenticator app.
+        otpauthUri:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: otpauth://totp URI (SHA1, 6 digits, 30 seconds) for a QR code.
+      required:
+        - sharedKey
+        - otpauthUri
     BillingInterval:
       type: string
       enum:
@@ -12988,6 +13632,174 @@ components:
       required:
         - url
         - expiresAt
+    EmailAddress:
+      type: string
+      format: email
+      minLength: 3
+      maxLength: 254
+    EmailAddressRequest:
+      type: object
+      properties:
+        email:
+          $ref: "#/components/schemas/EmailAddress"
+      required:
+        - email
+      additionalProperties: false
+    EmailConfirmation:
+      type: object
+      properties:
+        userId:
+          $ref: "#/components/schemas/Uuid"
+        token:
+          $ref: "#/components/schemas/LinkToken"
+      required:
+        - userId
+        - token
+      additionalProperties: false
+    LinkToken:
+      type: string
+      minLength: 16
+      maxLength: 2048
+      description: Single-use token from an emailed link. Only a hash is kept on the server.
+    NewPassword:
+      type: string
+      writeOnly: true
+      minLength: 12
+      maxLength: 256
+      description: At least 12 characters; not the username or email address (IDN-004). Stored only as a salted hash.
+    OneTimeCode:
+      type: string
+      pattern: ^\d{6}$
+      description: Six-digit authenticator code (TOTP, SHA1, 30 seconds).
+    PasswordChange:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 256
+        newPassword:
+          $ref: "#/components/schemas/NewPassword"
+      required:
+        - currentPassword
+        - newPassword
+      additionalProperties: false
+    PasswordReset:
+      type: object
+      properties:
+        userId:
+          $ref: "#/components/schemas/Uuid"
+        token:
+          $ref: "#/components/schemas/LinkToken"
+        newPassword:
+          $ref: "#/components/schemas/NewPassword"
+      required:
+        - userId
+        - token
+        - newPassword
+      additionalProperties: false
+    PlatformUser:
+      type: object
+      description: A user account as the platform console sees it (IDN-006). The id is the OIDC subject.
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+          readOnly: true
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Optimistic concurrency version of the account's security state, returned as the quoted ETag.
+        username:
+          $ref: "#/components/schemas/Username"
+        email:
+          $ref: "#/components/schemas/EmailAddress"
+        displayName:
+          $ref: "#/components/schemas/Name"
+        emailConfirmed:
+          type: boolean
+        authenticatorEnrolled:
+          type: boolean
+        recoveryCodesLeft:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10
+        lockedUntil:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+      required:
+        - id
+        - version
+        - username
+        - email
+        - displayName
+        - emailConfirmed
+        - authenticatorEnrolled
+        - recoveryCodesLeft
+        - createdAt
+    PlatformUserPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformUser"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          maxLength: 512
+          description: Opaque; null on the last page.
+      required:
+        - items
+    RecoveryCodes:
+      type: object
+      properties:
+        codes:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items:
+            type: string
+            pattern: ^[A-Z0-9]{5}-[A-Z0-9]{5}$
+          description: Single-use codes, shown only in this response.
+        generatedAt:
+          $ref: "#/components/schemas/Timestamp"
+      required:
+        - codes
+        - generatedAt
+    RecoveryCodesRegeneration:
+      type: object
+      properties:
+        reauthToken:
+          $ref: "#/components/schemas/ReauthToken"
+      required:
+        - reauthToken
+      additionalProperties: false
+    ReturnPath:
+      type: string
+      minLength: 1
+      maxLength: 512
+      pattern: ^/(?!/)
+      description: Same-site path to continue at after the emailed link, for example /signup. Anything else is ignored.
+    SecondFactorRequest:
+      type: object
+      description: Exactly one of code or recoveryCode.
+      properties:
+        code:
+          $ref: "#/components/schemas/OneTimeCode"
+        recoveryCode:
+          type: string
+          pattern: ^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$
+          description: One unused recovery code; it is spent by this sign-in.
+      minProperties: 1
+      maxProperties: 1
+      additionalProperties: false
     SetupItemKey:
       type: string
       enum:
@@ -13267,6 +14079,10 @@ components:
         - PLAN_LIMIT_REACHED
         - DOWNGRADE_BLOCKED
         - RETENTION_BLOCKED
+        - INVALID_CREDENTIALS
+        - ACCOUNT_LOCKED
+        - USERNAME_TAKEN
+        - LINK_INVALID
       description: Machine-readable code carried in Problem.code (section 15).
     Excursion:
       type: object
@@ -17044,6 +17860,43 @@ components:
         pattern: ^-?0(\.0{1,6})?$
       description: Non-zero signed decimal string for adjustment deltas (EXC-004).
       example: "-3"
+    SignInRequest:
+      type: object
+      properties:
+        login:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: Username or email address.
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 256
+      required:
+        - login
+        - password
+      additionalProperties: false
+    SignInState:
+      type: object
+      properties:
+        step:
+          $ref: "#/components/schemas/SignInStep"
+        returnTo:
+          oneOf:
+            - $ref: "#/components/schemas/ReturnPath"
+            - type: "null"
+      required:
+        - step
+    SignInStep:
+      type: string
+      enum:
+        - SignIn
+        - VerifyEmail
+        - EnrolAuthenticator
+        - SecondFactor
+        - Complete
+      description: Next step of a sign-in (DEC-114). SignIn means enter the username or email and password (after a confirmed email or a reset password). Tokens are issued only after Complete.
     SignupAccepted:
       type: object
       properties:
@@ -18565,6 +19418,12 @@ components:
           $ref: "#/components/schemas/Uuid"
       required:
         - file
+    Username:
+      type: string
+      minLength: 3
+      maxLength: 64
+      pattern: ^[a-z0-9][a-z0-9._-]{2,63}$
+      description: Lowercase letters, digits, dot, underscore or hyphen; unique.
     Uuid:
       type: string
       format: uuid

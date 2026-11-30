@@ -3,7 +3,8 @@ using TrustedInventory.Migrator;
 // Usage:
 //   migrate     applies db/migrations          needs TI_MIGRATOR_CONNECTION
 //   bootstrap   development/test cluster setup needs TI_SUPERUSER_CONNECTION, TI_MIGRATOR_PASSWORD,
-//                                                    TI_APP_PASSWORD, TI_PLATFORM_PASSWORD, TI_CONTROL_PASSWORD
+//                                                    TI_APP_PASSWORD, TI_PLATFORM_PASSWORD, TI_CONTROL_PASSWORD,
+//                                                    TI_IDENTITY_PASSWORD (DEC-114)
 //   seed        SYNTHETIC development data        needs TI_CONTROL_CONNECTION (never production)
 //   export-deletion-register [file]   writes the deletion register    needs TI_CONTROL_CONNECTION
 //   replay-deletions [file]           replays it after a restore      needs TI_CONTROL_CONNECTION (restored environment)
@@ -23,6 +24,7 @@ try
                 ["ti_app"] = Required("TI_APP_PASSWORD"),
                 ["ti_platform"] = Required("TI_PLATFORM_PASSWORD"),
                 ["ti_control"] = Required("TI_CONTROL_PASSWORD"),
+                ["ti_identity"] = Required("TI_IDENTITY_PASSWORD"),
             }, Console.Out);
             return 0;
         case "seed":

@@ -114,6 +114,33 @@ alert is raised; blocking stock mutations arrives with the ledger in M2.
   chargeback tasks) are resolved in `resolveReconciliationTask` with a resolution; resolving never changes stock or access.
 - The platform monitor (worker, every minute) raises the same conditions as persisted alerts; see Platform alerts below.
 
+### In-house identity: keys, lockouts and sign-in problems (draft, DEC-114)
+- **Signing key rotation:** add the new key, keep the old one for validation for at least one access-token lifetime (5 minutes) plus
+  clock skew, then remove it. Tokens name their key (`kid`, derived from the public key). Until multi-key configuration lands, rotate in a
+  quiet window: tokens signed with the old key fail after the switch and people sign in again.
+- **Encryption key** protects authorization codes only (2 minutes); rotating it invalidates codes in flight, nothing else.
+- **Data Protection keys** live in `idp.data_protection_key`; never delete rows (cookies, emailed links and encrypted authenticator keys
+  depend on them). Production should add key encryption at rest (secret manager or certificate).
+- **Lockouts** lift by themselves after 15 minutes; `idp.security_event` shows `SignInFailed` and `AccountLocked` per account.
+- **Restarts and rebuilds** keep accounts, sessions and keys (all in the database).
+
+### Account recovery (draft, DEC-114)
+- **Forgotten password:** the person uses "Forgot password" on the sign-in page; the emailed link works once, for one hour, and also
+  lifts a lockout. Their authenticator is still required.
+- **Lost phone:** one of the ten recovery codes signs them in; they can then set up a new phone and get new codes from Account security.
+- **Lost phone and codes:** a platform administrator (`platform.identity.manage`) finds the account under Platform > Users, checks the
+  person's identity out of band, and resets the authenticator with a reason and a fresh re-authentication. Every sign-in session ends,
+  the person is emailed, and they set up a new authenticator at their next sign-in. Nobody can reset their own authenticator.
+- Every step is in `idp.security_event` (who, when, why); nothing there holds a password, key, code or token.
+
+### Identity email (draft, DEC-114)
+- Confirmation and reset emails wait in `idp.email_outbox` and are sent by every API instance's mail service (rows claimed with
+  `FOR UPDATE SKIP LOCKED`, polled every `Identity:Mail:PollSeconds`, default 5).
+- A message that keeps failing shows `attempts`, `next_attempt_at` and `last_error` (error type or SMTP status). After 24 hours it is
+  given up and its content cleared; the person asks for a new link from the sign-in page.
+- Development sends to the Mailpit simulator (http://localhost:8025); `docker-compose.resend.yml` (or `COMPOSE_FILE` in `.env`) sends
+  through Resend on port 587 with STARTTLS. Recreating only the API: `docker compose up -d --no-deps api`.
+
 ### Stuck outbox (draft)
 - **Symptoms:** rising outbox age, or `OutboxDeadLetter` alerts.
 - Leases expire on their own: a crashed worker's batch is picked up by another after `lease_expires_at`.

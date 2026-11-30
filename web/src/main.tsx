@@ -11,6 +11,7 @@ import { Devices, Recalls, Traceability } from "./quality";
 import { Alerts, Approvals, NotFound, Orders, Putaway, Receive, StockExplorer, Workspaces } from "./screens";
 import { PlatformConsole } from "./platform";
 import { Landing, PublicPlans } from "./public";
+import { AccountHome, ForgotPassword, Login, MyAccount, Register, ResetPassword, VerifyEmail } from "./identity";
 import { Brand } from "./brand";
 import { Loaded, ScreenBoundary, useLoad } from "./ui";
 import "./styles.css";
@@ -42,6 +43,7 @@ const routes: Record<string, Route> = {
   "#/jobs": { title: "Job failures", group: "Oversight", needs: ["exports.create"], view: JobFailures },
   "#/billing": { title: "Billing", group: "Account", needs: ["billing.read"], view: Billing },
   "#/workspace": { title: "Workspace", group: "Account", needs: [], view: Workspace },
+  "#/account": { title: "My account", group: "Account", needs: [], view: MyAccount },
 };
 const GROUPS = ["Operate", "Exceptions", "Quality", "Setup", "Oversight", "Account"];
 
@@ -123,12 +125,24 @@ function Shell({ tenant, hash, online, onSwitch }: { tenant: string; hash: strin
   );
 }
 
+const ACCOUNT_PAGES: Record<string, () => JSX.Element> = {
+  "/login": () => <Login />,
+  "/register": () => <Register />,
+  "/verify-email": () => <VerifyEmail />,
+  "/forgot-password": () => <ForgotPassword />,
+  "/reset-password": () => <ResetPassword />,
+  "/account": () => <AccountHome />,
+};
+
 function App() {
   const hash = useHash();
   const online = useOnline();
   const [tenant, setTenant] = useState(currentTenant());
   const [epoch, setEpoch] = useState(0);
 
+  // Sign-in and account pages (DEC-114): reached signed out, from the issuer or from emailed links; each asks the API for its step.
+  const accountPage = ACCOUNT_PAGES[location.pathname];
+  if (accountPage) return accountPage();
   // Public surfaces (section 29, SAS-003): the product page, plans and signup do not need a workspace; signup asks for sign-in itself.
   if (location.pathname === "/plans") return <PublicPlans />;
   if (location.pathname === "/signup") return <Landing />; // the product page with the signup dialog open
@@ -141,7 +155,8 @@ function App() {
   if (!tenant)
     return (
       <>
-        <header><Brand /><span className="spacer" /><button type="button" className="secondary" onClick={signOut}>Sign out</button></header>
+        <header><Brand /><span className="spacer" /><a className="button secondary" href="/account">My account</a>
+          <button type="button" className="secondary" onClick={signOut}>Sign out</button></header>
         <main className="chooser"><Workspaces onSelected={() => { setTenant(currentTenant()); setEpoch((e) => e + 1); location.hash = "#/"; }} /></main>
       </>
     );

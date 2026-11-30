@@ -3,7 +3,7 @@
 // the typed confirmation are given, and the server asks for re-authentication. The workspace then shows its closure with the export
 // window, access becomes Closed, and the restriction banner says so. Every page passes the WCAG A and AA rules.
 import { expect, test } from "@playwright/test";
-import { api, axeViolations, keycloakLogin, reauthenticate, token } from "./support";
+import { api, axeViolations, login, reauthenticate, token } from "./support";
 
 // The terms and privacy versions the signup page accepts (web/src/public.tsx); that module needs a browser, so they are repeated here.
 const TERMS_VERSION = "draft-2026-11";
@@ -39,7 +39,7 @@ test("the owner closes a workspace after re-authenticating, and it becomes close
   await expect.poll(async () => (await bobFetch<{ status: string }>(`/saas/provisioning/${accepted.provisioningJobId}`)).status, { timeout: 60_000 }).toBe("Ready");
 
   await page.goto("/");
-  await keycloakLogin(page, "bob", () => page.getByRole("button", { name: "Sign in" }).click());
+  await login(page, "bob", () => page.getByRole("button", { name: "Sign in" }).click());
   await page.getByTestId(`workspace-${name}`).click();
   await page.goto("/#/workspace");
   await expect(page.getByRole("heading", { level: 2, name: `Workspace: ${name}` })).toBeVisible();

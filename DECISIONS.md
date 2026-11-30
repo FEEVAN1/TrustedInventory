@@ -23,6 +23,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   is committed per project and restore runs in locked mode when `CI=true`.
 
 ## DEC-002 Development identity provider: Keycloak
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the platform issues its own tokens; Keycloak and its realm are removed from the repository. D02 is decided. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted for development; production provider remains D02 (Needs owner)
 - **Decision:** Docker Compose runs Keycloak with a synthetic realm (users per role, TOTP MFA required).
   Integration tests use a signed-token test adapter that issues tokens with controllable `auth_time`
@@ -310,6 +311,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   `/audit/events` pages newest-first by sequence.
 
 ## DEC-031 Worker jobs and development stack (M1)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the identity parts (Keycloak in the development stack, its hostname and realm import); the worker and stack parts stand. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted for development
 - Jobs enumerate tenant ids through `ti_platform`, then work inside a per-tenant `ti_app` transaction as
   `system:worker` with no permissions (TEN-004). Outbox delivery and idempotency cleanup run for Active
@@ -1618,7 +1620,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
 | ID | Default in force | Owner must confirm |
 |----|------------------|--------------------|
 | D01 release | R1A then R1B | Commercial release scope |
-| D02 identity | External OIDC + MFA (Keycloak in development, DEC-002) | Production provider, account recovery |
+| D02 identity | **Decided 29 Nov 2026 (DEC-114):** in-house OIDC issuer with MFA inside the platform; recovery by emailed password reset, recovery codes and audited admin reset. Keycloak stays the running development provider until DEC-114 stage 6 | Production signing-key storage (secret manager) and HTTPS |
 | D03 approval | Two distinct people + signer re-auth; role bundles in `docs/permissions.md` | Authorized roles, delegated cover |
 | D04 medical policies | Product-specific limits, immediate excursion hold, 300 s staleness | QA-approved profiles, device validation |
 | D05 retention | Seven years | Jurisdictions, record classes, legal holds, deletion |
@@ -1728,6 +1730,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   API integration tests only; platform consoles and the public signup page are not built.
 
 ## DEC-087 Browser evidence for the remaining write paths; contract gaps they exposed (M6, UI-SCREENS, API-16)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the identity provider finding and its proposed fix: Keycloak is removed, and in-house tokens carry `amr` from the factors actually given. The browser evidence and contract fixes stand. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted, except the identity provider change at the end, which is **proposed** and waits for the owner.
 - **Browser tests:** AT-UI-06 (`web/e2e/transfers-counts.spec.ts`): a transfer created, approved, dispatched, part-received and its
   shortage written off with a second person's signature; a blind count with a scanned bin, a server-calculated variance, an
@@ -2071,6 +2074,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   is now checked in both directions.
 
 ## DEC-103 Swagger UI over the contract, in Development only (M6, DEC-003, API-001)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the discovery placeholder now points at the API's own issuer (`Identity:Issuer`); the rest stands. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (developer tooling; no control changed).
 - **What:** the API serves Swagger UI at `/swagger` and the contract at `/openapi.yaml` when `ASPNETCORE_ENVIRONMENT` is
   `Development` (the Compose stack). The page shows `docs/openapi.yaml` as written, embedded in the API assembly; nothing is generated
@@ -2104,6 +2108,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   stay visible. The browser tests keep their names and roles: the one "Sign in" button, the level-1 heading, the "Medical goods" heading.
 
 ## DEC-105 Development issuer on localhost; no hosts-file entry (M6, IAM-002, supersedes the hostname part of DEC-031)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** there is no separate identity provider, no `Auth:Authority` and no `Auth:MetadataAddress`; the API is the issuer at `http://localhost:8081/`. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner request, 25 Nov 2026: sign-in failed on a machine without the `127.0.0.1 keycloak` hosts entry).
 - **What:** Keycloak issues tokens as `http://localhost:8080` (`KC_HOSTNAME`), the address browsers, scripts and browser tests on
   the host already use. The API inside the Compose network cannot reach `localhost:8080`, so a new optional setting,
@@ -2118,6 +2123,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   applies it; tokens issued before carry the old issuer and are refused, so sign in again.
 
 ## DEC-106 Create an account from the web app (M6, ONB-001, IAM-002, SUI-001; supersedes the account-creation line of DEC-088)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** account creation uses the web app's own pages (`/register`, `/verify-email`) and the second sign-in workaround is gone; the first sign-in sets up the authenticator. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted for development (owner request, 26 Nov 2026). The production identity provider and its registration policy
   remain D02 (Needs owner).
 - **What:** the development realm allows registration. The public header and the signed-out signup page offer **Create account**
@@ -2151,6 +2157,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   is build evidence, not proof that requirements are met (AGENTS.md, Progress reports).
 
 ## DEC-108 Sign-in and create-account pages in the web app's look (M6, UI-002, DEC-104, DEC-106)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the Keycloak theme is deleted; the sign-in and account pages are the web app's own. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner request, 28 Nov 2026: the create-account page "does not look good").
 - **What:** a Keycloak login theme, `deploy/keycloak/themes/trustedinventory` (parent `keycloak.v2`), selected by the realm's
   `loginTheme` and mounted read-only into the Keycloak container. It replaces the dark stock background with the web app's
@@ -2182,6 +2189,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   sign-in issue, not this change).
 
 ## DEC-110 Navbar "Create account" opens the signup dialog; less space above the identity provider's form (M6, UI-002, DEC-106, DEC-108, DEC-109)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the part about the identity provider's form; the navbar "Create account" opening the signup dialog stands. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner request, 28 Nov 2026: the navbar's "Create account" should open the signup page as a popup).
 - **What:** the public header's "Create account" opens the DEC-109 signup dialog on the product page (from the plans page it goes to
   `/signup`, which opens the same dialog). The dialog's "Create account" continues to the identity provider's registration page as
@@ -2195,6 +2203,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   desktop widths against the rebuilt Compose web container.
 
 ## DEC-111 Real email through Resend, opt-in (M6, AGT-004, DEC-106)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the Keycloak mail path; Resend stays opt-in for the API's own identity emails (`docker-compose.resend.yml`). The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner request, 28 Nov 2026: "wire up Resend for email sending").
 - **Conflict:** AGENTS.md rule 4 (AGT-004) keeps development and tests on simulated integrations; the owner wants real email. Resolution:
   Mailpit stays the default for `docker compose up` and for every automated test (AT-UI-18 reads its verification link there, and real
@@ -2248,16 +2257,168 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   token without MFA (REAUTH_REQUIRED, DEC-087), and recalls-traceability desktop when a 30-second wait took 23 minutes (the machine
   paused). GitHub CI (build, unit, integration, contract, web) passes.
 
-## DEC-113 A way back to the web app from every identity-provider page (M6, UI-002, DEC-108)
-- **Status:** Adopted (owner request, 29 Nov 2026: sign-in, create-account and email-verification pages had no navigation, so people
-  were trapped there).
-- **What:** the realm's `displayNameHtml`, which Keycloak shows in the header of every login page, is now two links to the web app's
-  home page: the logo and name, and "← Back to home" at the card's left edge (44 px touch target). The theme's `loginTitleHtml` is
-  Keycloak's default `{0}` again so it shows that display name. The web app client has `rootUrl` and `baseUrl`, so Keycloak's
-  confirmation pages (email verified, link expired) also show "« Back to TrustedInventory".
-- **Kept:** still no template override (DEC-108): realm settings, CSS and message text only. Keycloak's HTML sanitizer keeps both links
-  and adds `rel="nofollow"`. The home address is `http://localhost:5173/`, like the client's redirect URIs; a production identity
-  provider needs its own (D02).
-- **Evidence (29 Nov 2026):** screenshots at 390 px and 1280 px of sign-in and create account; "Back to home" lands on the product page
-  at both widths; axe WCAG A and AA rules pass on both pages at both widths; AT-UI-18 (create-account) and AT-UI-10 (public-signup)
-  pass at handheld and desktop on Mailpit.
+## DEC-113 The web app's navbar on every identity-provider page (M6, UI-002, DEC-108)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the Keycloak theme and the `/signin` bridge are gone; the web app's own account pages carry the navbar. The text below is kept as the record of what was decided and tested.
+- **Status:** Adopted (owner requests, 29 Nov 2026: sign-in, create-account and email-verification pages had no navigation, so people
+  were trapped there; then "include the main page navbar" instead of a "Back to home" button above the card).
+- **What:** the realm's `displayNameHtml`, which Keycloak shows in the header of every login page, holds the public navbar's links: the
+  logo and name (home), Plans, Start a workspace, Sign in and Create account. The theme lays them out like the web app's `.public-header`:
+  full width across the top, the same gradient, link and button styles, and on phones the logo and buttons first with the page links on
+  their own row. "Create account" opens the signup popup (`/signup`), as in the app. "Sign in" goes to a new web app route, `/signin`,
+  which starts the PKCE sign-in (a plain link cannot) and returns to the home page; signed in, it is just the home page. The theme's
+  `loginTitleHtml` is Keycloak's default `{0}` again. The web app client has `rootUrl` and `baseUrl`, so Keycloak's confirmation pages
+  (email verified, link expired) also show "« Back to TrustedInventory".
+- **Kept:** still no template override (DEC-108): realm settings, CSS and message text only. Keycloak's HTML sanitizer keeps the links,
+  their classes and `<span>` groups and adds `rel="nofollow"`; it drops `<nav>`, so the page's `<header>` is the only landmark. The
+  home address is `http://localhost:5173/`, like the client's redirect URIs; a production identity provider needs its own (D02).
+- **Evidence (29 Nov 2026):** screenshots of sign-in and create account at 390 px and 1280 px; every navbar link reaches its page (home,
+  plans, the signup popup twice, and Keycloak's sign-in through `/signin`); no sideways scrolling; axe WCAG A and AA rules pass on both
+  pages at both widths. AT-UI-18 (create-account) passes at handheld and desktop and AT-UI-10 (public-signup) at handheld on Mailpit.
+  AT-UI-10 desktop failed twice outside this change and then passed: once on the DEC-087 re-sign-in, once with a 401 because the API
+  still held the signing keys of a Keycloak recreated minutes earlier.
+- **Operations:** Keycloak gets new signing keys each time it is recreated (the realm import holds none). Restart the API and worker
+  afterwards (`docker compose restart api worker`): otherwise they reject new tokens with 401 until their key cache refreshes.
+
+## DEC-114 In-house identity: the platform issues its own OIDC tokens; Keycloak is removed (resolves D02; M6, IAM-002, IAM-004, ONB-001)
+- **Status:** Adopted (owner decision, 29-30 Nov 2026) and built in six stages; complete with stage 6 (30 Nov 2026), which removed
+  Keycloak. The Keycloak decisions it replaces (DEC-002, the identity parts of DEC-031, DEC-087's identity provider finding, DEC-103's
+  discovery placeholder, DEC-105, DEC-106, DEC-108, DEC-110, DEC-111's Keycloak mail path, DEC-113) are marked superseded; their text
+  stays as the record of what was decided and tested.
+- **Why:** the owner wants identity to be the platform's own code and data, with no separate identity product to run. Keycloak in
+  development also wiped accounts on every container recreate, issued tokens without MFA intermittently (DEC-087), needed a separate theme
+  kept in step with the app (DEC-108 to DEC-113) and broke API sign-ins for minutes after each key rotation.
+- **What:**
+  - **Libraries, not hand-written security.** ASP.NET Core Identity (password hashing, lockout, email confirmation tokens, TOTP
+    authenticator, recovery codes) and OpenIddict (OIDC authorization server) run inside the API. No custom hashing, token signing or
+    one-time code checks.
+  - **Same token rules.** Authorization code with PKCE S256; JWT access tokens (`aud=trustedinventory-api`, 5 minutes) and ID tokens with
+    `sub`, `amr` (`pwd`, `otp` from the factors actually used), `auth_time`, `email`, `email_verified`, `name`, `preferred_username`. The
+    API keeps JwtBearer, the MFA policy and `ReauthVerifier` (IAM-002, IAM-004); `prompt=login` with `max_age=0` still forces a fresh
+    password and code for signatures. Signing keys come from secret configuration and are given to JwtBearer in process.
+  - **No token before both factors.** The server issues nothing until the email is confirmed, an authenticator is enrolled and this
+    sign-in gave the password and a current code or an unused recovery code (IDN-002, IDN-003).
+  - **Sign-in pages are the web app's own**, with its navbar and look. The OIDC endpoints (`/connect/authorize`, `/connect/token`,
+    `/connect/endsession`, discovery, keys) are standard protocol endpoints described by the discovery document, not contract operations.
+    The JSON steps the pages call are contract operations under the new `Account` tag (16 operations, `docs/openapi.yaml`); the steps of
+    one sign-in are tied to a short-lived HttpOnly `SameSite=Strict` cookie (`signInCookie` scheme), checked against an allowed origin and
+    an antiforgery header.
+  - **Recovery (owner choice):** emailed single-use password reset link (one hour; the authenticator is still required), ten single-use
+    recovery codes stored hashed, and an authenticator reset by a platform administrator with re-authentication and a reason, under the
+    new permission `platform.identity.manage` (PlatformAdministrator bundle; never on one's own account).
+  - **Email** (confirmation, reset, admin-reset notice, "already registered" notice) is sent by the platform through a durable identity
+    outbox and SMTP: Mailpit by default (labelled simulator, AGT-004), Resend by opt-in (DEC-111).
+  - **Isolated data:** a new `idp` schema and LOGIN role `ti_identity`; the tenant runtime roles get no access to it, and `ti_identity`
+    none to `ti` or `cp` (IDN-008). An append-only security event log records sign-ins, lockouts, enrolment and recovery without secrets.
+  - **Synthetic users keep their subjects** (`...0001` to `...0005`), seeded by the Migrator with the development password and an
+    authenticator key derived from `TI_DEV_OTP_SECRET`, so memberships, platform subject lists and test helpers keep working.
+  - **Development-only exception:** browser tests set data up through the API and need tokens without a browser. A
+    `trustedinventory-e2e` client may use the password grant, which still requires the current code; the API refuses to start with that
+    client outside Development (the same pattern as the refused live Paystack keys, DEC-068).
+- **Stages:** (1) this decision and the contract; (2) schema, role, token server, signing keys, seeded users and client; (3) registration,
+  email confirmation, authenticator and recovery codes, lockout, rate limits, security events, email outbox; (4) password reset and
+  admin-assisted authenticator reset; (5) web app pages and browser tests; (6) Keycloak removed from Compose, deploy, docs and tests.
+- **Stage 1 (30 Nov 2026):** 16 operations, the `signInCookie` scheme and error codes `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`,
+  `USERNAME_TAKEN`, `LINK_INVALID` in `docs/openapi.yaml`; `docs/enums.md` (SignInStep, SecurityEventType, EmailKind),
+  `docs/permissions.md`, derived requirements IDN-001 to IDN-008, AT-IDN-01 and AT-UI-19 in `docs/requirement-test-matrix.csv` (Planned).
+  The contract-first operations are listed as not yet mapped in `ContractConformanceTests`, each naming the stage that maps it; the test
+  fails if one stays listed after it is mapped. Owner decision D02 is recorded as decided.
+- **Stage 2 (30 Nov 2026): schema, token server, sign-in.**
+  - **Data:** `db/bootstrap/0004_identity.sql` (role `ti_identity`, schema `idp`) and `db/migrations/0036_identity.sql` (accounts,
+    OpenIddict tables, security log, Data Protection keys), generated from the EF model and then constrained; `TI_IDENTITY_PASSWORD`.
+  - **Packages:** Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.14 and OpenIddict 7.8.0 (the newest release on EF Core
+    10.0.14; 7.9 needs 10.0.15).
+  - **Layering:** the EF model, entities and security log are in Infrastructure; everything that needs ASP.NET Core (the user store
+    with Data Protection, the cookie, OpenIddict's server, endpoints) is in the API, so the worker does not take on the web framework.
+  - **Stronger than Identity's defaults:** the authenticator key is encrypted with Data Protection and recovery codes are stored as
+    SHA-256 hashes (Identity stores both in plain text); an accepted code is refused again for 150 seconds; PKCE is S256 only.
+  - **Endpoints:** `/connect/authorize`, `/connect/token`, `/connect/endsession` and the sign-in steps `signIn`, `verifySecondFactor`,
+    `getAccountSession`, `signOut`. A forced sign-in (`prompt=login`, `max_age`) sends the browser to `Identity:LoginUrl` with a way
+    back that leaves those parameters out, so it cannot loop. The token endpoint checks the account again before redeeming a code.
+  - **Both issuers for now:** JwtBearer and the re-authentication check accept the in-house issuer and key next to Keycloak's until
+    stage 6. Rate limits: anonymous identity routes get 30 requests a minute per address (`RateLimit:AccountPerMinute`); a token counts
+    as a service principal only with `client_id` and no `amr`, since in-house tokens carry `client_id` for people too.
+  - **Compose:** the settings shared by the API and the worker moved to `x-app-settings`, so identity keys reach the API only.
+  - **Fix found by the full suite:** the first version built a new connection pool for every identity database context and exhausted
+    PostgreSQL connections (49 failing tests); the pool is now one singleton per host.
+  - **Evidence:** `IdentityServerTests` (10) on PostgreSQL 16; full suites 312 unit and 335 integration passing (1 opt-in skipped);
+    contract lint valid; on the Compose stack alice signed in with password and code, got tokens from `http://localhost:8081/` with
+    `amr` pwd and otp, and read `/me` and tenant A's warehouses.
+- **Stage 3 (30 Nov 2026): accounts and email.**
+  - **Endpoints:** `registerAccount`, `confirmEmail`, `resendEmailConfirmation`, `getAuthenticatorSetup`, `enrolAuthenticator`,
+    `getAccountSecurity`, `changePassword`, `regenerateRecoveryCodes`. Contract change first: `SignInStep` gains `SignIn` (enter username
+    and password, after a confirmed email or a reset), and two descriptions were corrected to the built behaviour.
+  - **No account enumeration:** the username is checked first (409 `USERNAME_TAKEN`); a registered email then gets the same 202 as a new
+    one and its owner a notice (at most one per 10 minutes); resending a confirmation always answers 202 (at most one per minute).
+  - **Links:** email confirmation 24 hours (its own token provider), password reset 1 hour; both bound to the security stamp. A used or
+    unknown link is 422 `LINK_INVALID`.
+  - **Authenticator:** the set-up key is stored encrypted at once but counts only after a code confirms it; a reload returns the same
+    key. Identity's `ResetAuthenticatorKeyAsync` also renews the security stamp, which ended the sign-in in progress (found by the
+    tests), so the key is generated and stored without it. Recovery codes are ten random `XXXXX-XXXXX` codes from an alphabet without
+    look-alike characters, stored only as hashes.
+  - **Email sent by the API, not the worker** (a change from the plan): the outbox lives in `idp` (migration 0037), and only the API
+    holds the identity login and keys; several API instances share it with `FOR UPDATE SKIP LOCKED`. Content is encrypted until sent
+    and cleared after; failures back off; given up after 24 hours. SMTP through System.Net.Mail (no new package), so Resend is used on
+    port 587 with STARTTLS (no implicit TLS). Mailpit by default, Resend with `docker-compose.resend.yml`.
+  - **Evidence:** `AccountRegistrationTests` (6) and `IdentityServerTests` (10) on PostgreSQL 16; full suites 312 unit and 343 of 345
+    integration passing (1 opt-in skipped). The one failure is pre-existing and unrelated: `QualityTests`' time-zone test assumes
+    Kiritimati is always one day ahead of Pago Pago, but they are 25 hours apart, so it fails between 10:00 and 11:00 UTC daily. On the
+    Compose stack a new account registered, got its confirmation from Mailpit, confirmed, enrolled, signed in and read its security
+    summary; Resend accepted an SMTP sign-in on port 587 (no mail sent).
+- **Stage 4 (30 Nov 2026): recovery.**
+  - **Endpoints:** `requestPasswordReset`, `resetPassword`, `listPlatformUsers`, `resetUserAuthenticator`. All 16 contract operations of
+    DEC-114 are now mapped; the conformance test's temporary list is empty again. Contract change first: `resetUserAuthenticator` lists
+    422 for an invalid reason, like the other platform actions.
+  - **Password reset:** always 202; a one-hour link only for a confirmed account, at most one a minute. Resetting renews the security
+    stamp (the link works once and every session ends) and lifts a lockout, since the email proved who is asking.
+  - **Administrator reset:** `platform.identity.manage` (configured platform administrators), `If-Match` on the account's security
+    version, a reason, a fresh re-authentication, never one's own account (checked before the account is looked up). Removes the
+    authenticator key and recovery codes, ends every session, lifts a lockout, records actor and reason, and emails the user.
+  - **Separate fix (commit e90991c):** the medical time-zone test's opening assertion, which failed 10:00-11:00 UTC daily.
+  - **Evidence:** `AccountRecoveryTests` (2) plus the earlier identity suites on PostgreSQL 16; full suites 312 unit and 346
+    integration passing (1 opt-in skipped). On the Compose stack (Mailpit): a password reset by emailed link, the reused link refused,
+    then the synthetic platform-admin, signed in through the in-house issuer, found the account and reset its authenticator with its
+    fresh ID token as re-authentication; the user was emailed and asked to enrol again; the security log shows every step.
+- **Stage 5 (30 Nov 2026): web app pages and browser tests.**
+  - **Pages, with the public navbar:** `/login` (password, then an authenticator code or a recovery code; a half-finished sign-in
+    resumes after a reload), `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, the authenticator set-up with a QR
+    code and the key for manual entry, and the ten recovery codes (copy, download, and a "saved them" check before going on). "My
+    account" (security summary, password change, new recovery codes after re-authentication) is in the workspace menu and at `/account`
+    for people with no workspace yet. The platform console gains a Users tab for the administrator reset (IDN-006).
+  - **The web app signs in against the API's issuer.** `auth.ts` uses `/connect/authorize`, `/connect/token` and `/connect/endsession`;
+    the DEC-106 workaround (a second sign-in when a registration token lacked MFA) and the `/signin` bridge for Keycloak's pages
+    (DEC-113) are gone. `/login` follows its `return` only to the issuer's own authorization endpoint, so it cannot be used to send
+    someone elsewhere after signing in. The re-authentication pop-up passes the signed-in username as `login_hint`. The CSP no longer
+    allows `localhost:8080`.
+  - **QR code:** `qrcode-generator` 2.0.4 (MIT, no dependencies), drawn as one inline SVG path, so no image request and the CSP stays
+    strict. Confirming an email is a button press, not automatic, so a mail scanner that opens links cannot spend the single-use link.
+  - **Change from the plan: no test-only grant.** Browser tests get API tokens through the ordinary sign-in steps and the code flow with
+    PKCE, without a browser (`e2e/support.ts`), so the planned development-only `trustedinventory-e2e` password-grant client was not
+    needed and does not exist. New test accounts are made the same way (registration, the link from Mailpit, enrolment).
+  - **Development rate budget:** every browser test signs in from one address and a sign-in is about six requests (session, password,
+    code, authorize twice, token), so the default 30 a minute per address (`RateLimit:AccountPerMinute`) refused them; Compose sets
+    300 for development only. **Open for the owner:** the production value. Thirty a minute per address is tight for a warehouse whose
+    handhelds share one office address at the start of a shift, and a refusal on the authorization redirect shows the browser a bare
+    JSON error.
+  - **Test helper fix:** an account's last accepted code is refused again, and a code spent by the previous test file (a separate
+    process) failed one sign-in; the browser sign-in helper now tries once more in the next window, as the token helper does.
+  - **Evidence:** web typecheck and build clean; AT-UI-18 and the new AT-UI-19 (three tests) pass at handheld and desktop widths with
+    no WCAG A or AA violations; the whole browser suite, now signing in only through these pages, passes 44 of 44 (30 Nov 2026, run
+    file by file on the low-memory machine). No server code changed in this stage, so the .NET suites were not rerun.
+- **Stage 6 (30 Nov 2026): Keycloak removed.**
+  - **One issuer.** The API accepts bearer and re-authentication tokens from its own issuer and key only, given to JwtBearer in process
+    as static configuration, so no discovery document is fetched. `Auth:Authority`, `Auth:MetadataAddress` and
+    `Auth:RequireHttpsMetadata` are gone; `Auth:Audience` and `Auth:ReauthAudiences` stay. Swagger UI's discovery address comes
+    from `Identity:Issuer`.
+  - **Tests:** the integration tests' token helper now signs as the test host's own issuer with the key the fixture configures, so
+    tests use exactly the production validation path and no second issuer is accepted anywhere. The DEC-105 metadata test is replaced
+    by one showing a token with the right key but another issuer is refused.
+  - **Removed:** the `keycloak` Compose service and its health dependency, `KEYCLOAK_ADMIN_PASSWORD`, the realm and theme in
+    `deploy/keycloak`, the Keycloak part of `docker-compose.resend.yml` (it now recreates the API). `deploy/verify-stack.ps1` signs
+    in through the account steps and the code flow. README, deployment checklist, operations, Paystack guide, release evidence and
+    matrix updated; dated evidence that names Keycloak keeps its text and is marked superseded.
+  - **Not changed:** the specification PDF still describes an external identity provider; this decision records the owner's change.
+  - **Evidence:** build clean; 312 unit and 345 integration tests pass (1 opt-in skipped; one fewer than stage 5 because
+    `Auth:Authority` is no longer a required setting); `deploy/verify-stack.ps1` on the stack without Keycloak: bob signs in with
+    password and code, the token names `http://localhost:8081/` with `amr` pwd and otp, `/me` answers, tenant A is refused and tenant
+    B answers. Browser re-checks after the change: approvals (re-authentication), create account, account recovery and security
+    headers pass at both widths (12 of 12). The Keycloak container was removed from the development machine.

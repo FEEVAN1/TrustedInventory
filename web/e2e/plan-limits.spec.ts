@@ -4,7 +4,7 @@
 // operations, through the API) lifts the restriction: the first warehouse is added and the second is refused by the plan limit, naming
 // the limit and linking to an upgrade. The grant is revoked at the end. Every page passes the WCAG A and AA rules.
 import { expect, test, type Page } from "@playwright/test";
-import { api, axeViolations, keycloakLogin, token } from "./support";
+import { api, axeViolations, login, token } from "./support";
 
 // The versions the signup page accepts (web/src/public.tsx needs a browser, so they are repeated here).
 const TERMS_VERSION = "draft-2026-11";
@@ -62,7 +62,7 @@ test("a restricted workspace keeps safety screens, and plan limits are named wit
   expect(await accessOf(tenantId)).toBe("BillingRestricted");
 
   await page.goto("/");
-  await keycloakLogin(page, "bob", () => page.getByRole("button", { name: "Sign in" }).click());
+  await login(page, "bob", () => page.getByRole("button", { name: "Sign in" }).click());
   await page.getByTestId(`workspace-${shown}`).click();
   await expect(page.getByText(`${shown}: access is limited (BillingRestricted).`)).toBeVisible();
   found.push(...(await axeViolations(page, "restricted start")));

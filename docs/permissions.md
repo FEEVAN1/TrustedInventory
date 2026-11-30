@@ -14,6 +14,7 @@ Separation-of-duty rules apply regardless of how many roles a user holds (sectio
 | `platform.tenants.manage` | platform | Tenant metadata, provisioning failures, reasoned security suspend/resume (no tenant creation: signup only, DEC-037) |
 | `platform.billing.manage` | platform | Plan/price publication, billing reconciliation, disputes, complimentary access with independent approval |
 | `platform.health.read` | platform | Service health |
+| `platform.identity.manage` | platform | Find user accounts; reset a user's authenticator with re-authentication and a reason (account recovery, DEC-114). Never shows passwords, keys or codes |
 | `tenant.members.manage` | tenant | Memberships and role grants |
 | `tenant.config.manage` | tenant | Configuration versions, rotation rule, storage profiles |
 | `catalog.manage` | tenant | Products, units, conversions, barcodes, partners |
@@ -60,7 +61,7 @@ Separation-of-duty rules apply regardless of how many roles a user holds (sectio
 
 | Role | Permissions |
 |------|-------------|
-| PlatformAdministrator | `platform.tenants.manage`, `platform.health.read`. Platform operations; no tenant data or stock access. |
+| PlatformAdministrator | `platform.tenants.manage`, `platform.health.read`, `platform.identity.manage`. Platform operations and account recovery; no tenant data or stock access. |
 | PlatformBilling | `platform.billing.manage`, `platform.health.read`. Separate from operations; no tenant stock access (section 05). |
 | TenantAdministrator | `tenant.members.manage`, `tenant.config.manage`, `catalog.manage`, `catalog.read`, `warehouses.manage`, `devices.manage`, `stock.read` |
 | WarehouseManager | `catalog.read`, `stock.read`, `purchase-orders.create`, `purchase-orders.approve`, `orders.create`, `orders.allocate`, `transfers.manage`, `counts.perform`, `counts.manage`, `adjustments.request`, `adjustments.post`, `returns.manage`, `approvals.request`, `tasks.manage`, `alerts.read`, `alerts.acknowledge`, `quality.hold` |

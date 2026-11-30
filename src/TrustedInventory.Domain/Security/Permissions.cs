@@ -14,6 +14,7 @@ public static class Permissions
 {
     public const string PlatformTenantsManage = "platform.tenants.manage";
     public const string PlatformHealthRead = "platform.health.read";
+    public const string PlatformIdentityManage = "platform.identity.manage"; // account recovery (DEC-114)
     public const string TenantMembersManage = "tenant.members.manage";
     public const string TenantConfigManage = "tenant.config.manage";
     public const string CatalogManage = "catalog.manage";

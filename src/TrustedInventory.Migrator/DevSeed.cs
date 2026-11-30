@@ -6,7 +6,7 @@ namespace TrustedInventory.Migrator;
 /// <summary>
 /// SYNTHETIC development seed (AGT-004): the fixture plan catalog (docs/entitlement-catalog.json, currency XTS,
 /// never chargeable), two Ready tenants with Active fixture subscriptions and current entitlement snapshots, and
-/// memberships for the users in deploy/keycloak/trustedinventory-realm.json. Runs as ti_control, which can write
+/// memberships for the synthetic users the API seeds in Development (DEC-114). Runs as ti_control, which can write
 /// provisioning and control-plane rows but no stock (DEC-035). Fixed ids and natural keys make it idempotent.
 /// Never run against a production database.
 /// </summary>
@@ -18,7 +18,7 @@ public static class DevSeed
     public static readonly Guid TenantA = Guid.Parse("10000000-0000-4000-8000-00000000000a");
     public static readonly Guid TenantB = Guid.Parse("10000000-0000-4000-8000-00000000000b");
 
-    // Keycloak user ids, which become the token "sub" claim.
+    // Synthetic account ids (the API seeds the same ids, DEC-114), which become the token "sub" claim.
     public const string Alice = "00000000-0000-4000-8000-000000000002"; // tenant A owner, administrator + warehouse manager
     public const string Quinn = "00000000-0000-4000-8000-000000000003"; // tenant A QA officer
     public const string Bob = "00000000-0000-4000-8000-000000000004";   // tenant B owner + administrator
