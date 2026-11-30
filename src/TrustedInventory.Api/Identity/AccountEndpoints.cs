@@ -39,6 +39,7 @@ public static class AccountEndpoints
         account.MapGet("/session", SessionAsync).WithName("getAccountSession").Produces<AccountSessionResponse>();
         account.MapPost("/sign-out", SignOutAsync).WithName("signOut").Produces(StatusCodes.Status204NoContent);
         account.MapAccountRegistration(api); // stage 3: registration, confirmation, authenticator, security summary
+        account.MapAccountRecovery(); // stage 4: forgotten password
     }
 
     private static async Task<IResult> SignInAsync(HttpContext http, SignInRequest body, UserManager<AccountUser> users,

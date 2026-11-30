@@ -124,6 +124,15 @@ alert is raised; blocking stock mutations arrives with the ledger in M2.
 - **Lockouts** lift by themselves after 15 minutes; `idp.security_event` shows `SignInFailed` and `AccountLocked` per account.
 - **Restarts and rebuilds** keep accounts, sessions and keys (all in the database), unlike the development Keycloak (DEC-113).
 
+### Account recovery (draft, DEC-114)
+- **Forgotten password:** the person uses "Forgot password" on the sign-in page; the emailed link works once, for one hour, and also
+  lifts a lockout. Their authenticator is still required.
+- **Lost phone:** one of the ten recovery codes signs them in; they can then set up a new phone and get new codes from Account security.
+- **Lost phone and codes:** a platform administrator (`platform.identity.manage`) finds the account under Platform > Users, checks the
+  person's identity out of band, and resets the authenticator with a reason and a fresh re-authentication. Every sign-in session ends,
+  the person is emailed, and they set up a new authenticator at their next sign-in. Nobody can reset their own authenticator.
+- Every step is in `idp.security_event` (who, when, why); nothing there holds a password, key, code or token.
+
 ### Identity email (draft, DEC-114)
 - Confirmation and reset emails wait in `idp.email_outbox` and are sent by every API instance's mail service (rows claimed with
   `FOR UPDATE SKIP LOCKED`, polled every `Identity:Mail:PollSeconds`, default 5).

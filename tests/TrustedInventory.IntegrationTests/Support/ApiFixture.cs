@@ -37,6 +37,7 @@ public sealed class ApiFixture : IAsyncLifetime
     /// <summary>SYNTHETIC password and authenticator seed of the seeded users (alice, quinn, bob, platform-admin, billing-operator).</summary>
     public const string SyntheticPassword = "test-synthetic-user-password";
     public const string SyntheticOtpSecret = "test-synthetic-otp-seed-0123456789";
+    public const string SyntheticPlatformAdmin = "00000000-0000-4000-8000-000000000001";
 
     private static readonly byte[] IdentitySigningKey = RSA.Create(2048).ExportPkcs8PrivateKey();
 
@@ -112,6 +113,8 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Auth:ReauthAudiences:0", TestTokens.Audience);
             web.UseSetting("Auth:ReauthAudiences:1", WebClientId);
             web.UseSetting("Platform:AdministratorSubjects:0", SeedData.PlatformAdmin);
+            // The seeded SYNTHETIC platform-admin account of the in-house identity (DEC-114), whose subject is a GUID like every real one.
+            web.UseSetting("Platform:AdministratorSubjects:1", SyntheticPlatformAdmin);
             web.UseSetting("RateLimit:PermitsPerMinute", "100000");
             web.UseSetting("RateLimit:HumanPerMinute", "100000");
             web.UseSetting("RateLimit:ServicePerMinute", "100000");

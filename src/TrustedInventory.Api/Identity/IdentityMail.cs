@@ -178,6 +178,20 @@ public static class IdentityMailTemplates
         "Confirm email address", link,
         "If you did not create this account, ignore this email and nothing will happen.");
 
+    public static IdentityMailContent ResetPassword(string displayName, string link) => Render(
+        "Reset your TrustedInventory password",
+        displayName,
+        "We received a request to reset your password. Choose a new one with the link below; it works once, for one hour. You will still need your authenticator app to sign in.",
+        "Choose a new password", link,
+        "If you did not ask for this, ignore this email: your password stays as it is.");
+
+    public static IdentityMailContent AuthenticatorReset(string displayName, string signInLink) => Render(
+        "Your TrustedInventory authenticator was reset",
+        displayName,
+        "A TrustedInventory administrator removed the authenticator app and recovery codes from your account, as part of account recovery. Every sign-in was ended. The next time you sign in you will set up an authenticator app again.",
+        "Sign in", signInLink,
+        "If you did not ask for this, contact your TrustedInventory administrator straight away.");
+
     public static IdentityMailContent AlreadyRegistered(string displayName, string signInLink, string resetLink) => Render(
         "You already have a TrustedInventory account",
         displayName,

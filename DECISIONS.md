@@ -2354,3 +2354,17 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
     Kiritimati is always one day ahead of Pago Pago, but they are 25 hours apart, so it fails between 10:00 and 11:00 UTC daily. On the
     Compose stack a new account registered, got its confirmation from Mailpit, confirmed, enrolled, signed in and read its security
     summary; Resend accepted an SMTP sign-in on port 587 (no mail sent).
+- **Stage 4 (30 Nov 2026): recovery.**
+  - **Endpoints:** `requestPasswordReset`, `resetPassword`, `listPlatformUsers`, `resetUserAuthenticator`. All 16 contract operations of
+    DEC-114 are now mapped; the conformance test's temporary list is empty again. Contract change first: `resetUserAuthenticator` lists
+    422 for an invalid reason, like the other platform actions.
+  - **Password reset:** always 202; a one-hour link only for a confirmed account, at most one a minute. Resetting renews the security
+    stamp (the link works once and every session ends) and lifts a lockout, since the email proved who is asking.
+  - **Administrator reset:** `platform.identity.manage` (configured platform administrators), `If-Match` on the account's security
+    version, a reason, a fresh re-authentication, never one's own account (checked before the account is looked up). Removes the
+    authenticator key and recovery codes, ends every session, lifts a lockout, records actor and reason, and emails the user.
+  - **Separate fix (commit e90991c):** the medical time-zone test's opening assertion, which failed 10:00-11:00 UTC daily.
+  - **Evidence:** `AccountRecoveryTests` (2) plus the earlier identity suites on PostgreSQL 16; full suites 312 unit and 346
+    integration passing (1 opt-in skipped). On the Compose stack (Mailpit): a password reset by emailed link, the reused link refused,
+    then the synthetic platform-admin, signed in through the in-house issuer, found the account and reset its authenticator with its
+    fresh ID token as re-authentication; the user was emailed and asked to enrol again; the security log shows every step.

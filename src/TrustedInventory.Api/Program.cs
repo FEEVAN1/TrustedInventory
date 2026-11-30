@@ -97,6 +97,7 @@ var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapIdentityEndpoints();   // GET /me: authenticated, no tenant context
 api.MapAccountEndpoints();    // /account/*: sign-in steps of the in-house identity (DEC-114), before any token exists
 app.MapAuthorizationEndpoints(); // /connect/*: OIDC protocol endpoints of the in-house issuer (DEC-114)
+app.MapPlatformIdentityEndpoints(); // /platform/v1/users: account recovery by platform administrators (DEC-114)
 api.MapSaasSignupEndpoints(); // signup, provisioning status, public plans: before any tenant exists
 api.MapInvitationAcceptance(); // POST /invitations/accept: authenticated, not yet a member
 api.MapBillingWebhookEndpoints(); // POST /webhooks/billing/{provider}: signature-authenticated, no token or tenant (DEC-064)

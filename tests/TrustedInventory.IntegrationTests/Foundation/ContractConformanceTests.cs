@@ -63,12 +63,6 @@ public sealed partial class ContractConformanceTests(ApiFixture fx)
         {
             ["getLiveness"] = "mapped with MapHealthChecks (/health/live), which carries no endpoint name",
             ["getReadiness"] = "mapped with MapHealthChecks (/health/ready), which carries no endpoint name",
-            // In-house identity (DEC-114) is contract-first: these operations are in the contract before their stage maps them. Each
-            // leaves this list in the stage that implements it (the assertion below fails if one stays after being mapped).
-            ["requestPasswordReset"] = "DEC-114 stage 4",
-            ["resetPassword"] = "DEC-114 stage 4",
-            ["listPlatformUsers"] = "DEC-114 stage 4",
-            ["resetUserAuthenticator"] = "DEC-114 stage 4",
         };
         var implemented = ImplementedEndpoints().Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
         var missing = LoadContract().Select(o => o.Id).Where(id => !implemented.Contains(id) && !notMapped.ContainsKey(id)).ToList();

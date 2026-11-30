@@ -270,20 +270,20 @@ public static partial class AccountRegistrationEndpoints
             ? user
             : throw AppException.NotFound("This account");
 
-    private static string WebLink(IConfiguration config, string path) => config["Identity:WebAppUrl"]!.TrimEnd('/') + path;
+    internal static string WebLink(IConfiguration config, string path) => config["Identity:WebAppUrl"]!.TrimEnd('/') + path;
 
     private static string? ValidReturnTo(string? value) =>
         value is { Length: > 0 and <= 512 } v && v.StartsWith('/') && !v.StartsWith("//", StringComparison.Ordinal) ? v : null;
 
-    private static bool IsEmail(string value) =>
+    internal static bool IsEmail(string value) =>
         value.Length is >= 3 and <= 254 && MailAddress.TryCreate(value, out var parsed) && parsed.Address == value;
 
     private static FieldError Field(string field, string message) => new(field, ErrorCode.ValidationFailed, message);
 
-    private static AppException LinkInvalid() =>
+    internal static AppException LinkInvalid() =>
         new(ErrorCode.LinkInvalid, "This link is not valid or has expired. Ask for a new one.");
 
-    private static void CheckIdentity(IdentityResult result)
+    internal static void CheckIdentity(IdentityResult result)
     {
         if (!result.Succeeded)
             throw new AppException(ErrorCode.RetryableConflict, "The account changed at the same time. Try again.");
