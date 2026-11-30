@@ -87,6 +87,16 @@ Changing a value requires a DECISIONS.md entry and a migration.
 | SampleDataObjectType | `Warehouse`, `Zone`, `Bin`, `Unit`, `Product`, `Partner` | DEC-098 |
 | ComplimentaryAccessStatus | `Pending`, `Active`, `Expired`, `Revoked` | Computed at read time from approval, revocation and expiry (DEC-094) |
 
+## Identity (DEC-114)
+
+| Enum | Values | Notes |
+|------|--------|-------|
+| SignInStep | `VerifyEmail`, `EnrolAuthenticator`, `SecondFactor`, `Complete` | Next step of a sign-in; tokens only after `Complete` |
+| SecurityEventType | `AccountRegistered`, `EmailConfirmed`, `SignInSucceeded`, `SignInFailed`, `AccountLocked`, `AuthenticatorEnrolled`, `RecoveryCodeUsed`, `RecoveryCodesRegenerated`, `PasswordChanged`, `PasswordResetRequested`, `PasswordReset`, `AuthenticatorReset` | Append-only security log (IDN-007); never holds passwords, keys, codes or tokens |
+| EmailKind | `ConfirmEmail`, `AlreadyRegistered`, `ResetPassword`, `AuthenticatorReset` | Identity email outbox (IDN-002, IDN-005, IDN-006) |
+
+Identity error codes: 401 `INVALID_CREDENTIALS` (wrong username, password or code; never says which), 403 `ACCOUNT_LOCKED` (five failures in a row, 15 minutes), 409 `USERNAME_TAKEN`, 422 `LINK_INVALID` (unknown, used or expired emailed link).
+
 ## Stock movement types
 
 | MovementType | Source → destination | Requirement |
@@ -115,12 +125,12 @@ Every movement has `base_qty > 0`; direction comes from source/destination, neve
 | HTTP | code |
 |------|------|
 | 400 | `MALFORMED_REQUEST`, `INVALID_CURSOR`, `IDEMPOTENCY_KEY_REQUIRED` |
-| 401 | `UNAUTHENTICATED` |
-| 403 | `FORBIDDEN`, `REAUTH_REQUIRED`, `SUBSCRIPTION_RESTRICTED`, `TENANT_SECURITY_SUSPENDED`, `FEATURE_NOT_ENABLED` |
+| 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
+| 403 | `FORBIDDEN`, `REAUTH_REQUIRED`, `SUBSCRIPTION_RESTRICTED`, `TENANT_SECURITY_SUSPENDED`, `FEATURE_NOT_ENABLED`, `ACCOUNT_LOCKED` |
 | 404 | `NOT_FOUND` |
-| 409 | `INSUFFICIENT_STOCK`, `STOCK_BLOCKED`, `INVALID_STATE`, `IDEMPOTENCY_MISMATCH`, `APPROVAL_STALE`, `APPROVAL_SELF`, `COUNT_LOCKED`, `RETRYABLE_CONFLICT`, `TRIAL_NOT_ELIGIBLE`, `PLAN_LIMIT_REACHED`, `DOWNGRADE_BLOCKED`, `RETENTION_BLOCKED` |
+| 409 | `INSUFFICIENT_STOCK`, `STOCK_BLOCKED`, `INVALID_STATE`, `IDEMPOTENCY_MISMATCH`, `APPROVAL_STALE`, `APPROVAL_SELF`, `COUNT_LOCKED`, `RETRYABLE_CONFLICT`, `TRIAL_NOT_ELIGIBLE`, `PLAN_LIMIT_REACHED`, `DOWNGRADE_BLOCKED`, `RETENTION_BLOCKED`, `USERNAME_TAKEN` |
 | 412 | `VERSION_CONFLICT` |
 | 428 | `PRECONDITION_REQUIRED` |
-| 422 | `VALIDATION_FAILED`, `OVER_RECEIPT`, `INCOMPATIBLE_BIN`, `BARCODE_CONFLICT`, `UNKNOWN_BARCODE`, `MISSING_MEDICAL_EVIDENCE`, `RELEASE_INELIGIBLE`, `DUPLICATE_SERIAL`, `RETURN_EXCEEDS_SHIPPED` |
+| 422 | `VALIDATION_FAILED`, `OVER_RECEIPT`, `INCOMPATIBLE_BIN`, `BARCODE_CONFLICT`, `UNKNOWN_BARCODE`, `MISSING_MEDICAL_EVIDENCE`, `RELEASE_INELIGIBLE`, `DUPLICATE_SERIAL`, `RETURN_EXCEEDS_SHIPPED`, `LINK_INVALID` |
 | 429 | `RATE_LIMITED` |
 | 503 | `SERVICE_UNAVAILABLE` |

@@ -1618,7 +1618,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
 | ID | Default in force | Owner must confirm |
 |----|------------------|--------------------|
 | D01 release | R1A then R1B | Commercial release scope |
-| D02 identity | External OIDC + MFA (Keycloak in development, DEC-002) | Production provider, account recovery |
+| D02 identity | **Decided 29 Nov 2026 (DEC-114):** in-house OIDC issuer with MFA inside the platform; recovery by emailed password reset, recovery codes and audited admin reset. Keycloak stays the running development provider until DEC-114 stage 6 | Production signing-key storage (secret manager) and HTTPS |
 | D03 approval | Two distinct people + signer re-auth; role bundles in `docs/permissions.md` | Authorized roles, delegated cover |
 | D04 medical policies | Product-specific limits, immediate excursion hold, 300 s staleness | QA-approved profiles, device validation |
 | D05 retention | Seven years | Jurisdictions, record classes, legal holds, deletion |
@@ -2268,3 +2268,47 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   still held the signing keys of a Keycloak recreated minutes earlier.
 - **Operations:** Keycloak gets new signing keys each time it is recreated (the realm import holds none). Restart the API and worker
   afterwards (`docker compose restart api worker`): otherwise they reject new tokens with 401 until their key cache refreshes.
+
+## DEC-114 In-house identity: the platform issues its own OIDC tokens; Keycloak is removed (resolves D02; M6, IAM-002, IAM-004, ONB-001)
+- **Status:** Adopted (owner decision, 29-30 Nov 2026), built in six stages. Until stage 6, Keycloak stays the running development
+  provider and the existing tests keep using it. The Keycloak decisions it replaces (DEC-002, the identity parts of DEC-031, DEC-087's
+  identity provider finding, DEC-103's discovery placeholder, DEC-105, DEC-106, DEC-108, DEC-110, DEC-111's Keycloak mail path, DEC-113)
+  are marked superseded in stage 6, when Keycloak actually leaves; their text stays as the record of what was decided and tested.
+- **Why:** the owner wants identity to be the platform's own code and data, with no separate identity product to run. Keycloak in
+  development also wiped accounts on every container recreate, issued tokens without MFA intermittently (DEC-087), needed a separate theme
+  kept in step with the app (DEC-108 to DEC-113) and broke API sign-ins for minutes after each key rotation.
+- **What:**
+  - **Libraries, not hand-written security.** ASP.NET Core Identity (password hashing, lockout, email confirmation tokens, TOTP
+    authenticator, recovery codes) and OpenIddict (OIDC authorization server) run inside the API. No custom hashing, token signing or
+    one-time code checks.
+  - **Same token rules.** Authorization code with PKCE S256; JWT access tokens (`aud=trustedinventory-api`, 5 minutes) and ID tokens with
+    `sub`, `amr` (`pwd`, `otp` from the factors actually used), `auth_time`, `email`, `email_verified`, `name`, `preferred_username`. The
+    API keeps JwtBearer, the MFA policy and `ReauthVerifier` (IAM-002, IAM-004); `prompt=login` with `max_age=0` still forces a fresh
+    password and code for signatures. Signing keys come from secret configuration and are given to JwtBearer in process.
+  - **No token before both factors.** The server issues nothing until the email is confirmed, an authenticator is enrolled and this
+    sign-in gave the password and a current code or an unused recovery code (IDN-002, IDN-003).
+  - **Sign-in pages are the web app's own**, with its navbar and look. The OIDC endpoints (`/connect/authorize`, `/connect/token`,
+    `/connect/endsession`, discovery, keys) are standard protocol endpoints described by the discovery document, not contract operations.
+    The JSON steps the pages call are contract operations under the new `Account` tag (16 operations, `docs/openapi.yaml`); the steps of
+    one sign-in are tied to a short-lived HttpOnly `SameSite=Strict` cookie (`signInCookie` scheme), checked against an allowed origin and
+    an antiforgery header.
+  - **Recovery (owner choice):** emailed single-use password reset link (one hour; the authenticator is still required), ten single-use
+    recovery codes stored hashed, and an authenticator reset by a platform administrator with re-authentication and a reason, under the
+    new permission `platform.identity.manage` (PlatformAdministrator bundle; never on one's own account).
+  - **Email** (confirmation, reset, admin-reset notice, "already registered" notice) is sent by the platform through a durable identity
+    outbox and SMTP: Mailpit by default (labelled simulator, AGT-004), Resend by opt-in (DEC-111).
+  - **Isolated data:** a new `idp` schema and LOGIN role `ti_identity`; the tenant runtime roles get no access to it, and `ti_identity`
+    none to `ti` or `cp` (IDN-008). An append-only security event log records sign-ins, lockouts, enrolment and recovery without secrets.
+  - **Synthetic users keep their subjects** (`...0001` to `...0005`), seeded by the Migrator with the development password and an
+    authenticator key derived from `TI_DEV_OTP_SECRET`, so memberships, platform subject lists and test helpers keep working.
+  - **Development-only exception:** browser tests set data up through the API and need tokens without a browser. A
+    `trustedinventory-e2e` client may use the password grant, which still requires the current code; the API refuses to start with that
+    client outside Development (the same pattern as the refused live Paystack keys, DEC-068).
+- **Stages:** (1) this decision and the contract; (2) schema, role, token server, signing keys, seeded users and client; (3) registration,
+  email confirmation, authenticator and recovery codes, lockout, rate limits, security events, email outbox; (4) password reset and
+  admin-assisted authenticator reset; (5) web app pages and browser tests; (6) Keycloak removed from Compose, deploy, docs and tests.
+- **Stage 1 (30 Nov 2026):** 16 operations, the `signInCookie` scheme and error codes `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`,
+  `USERNAME_TAKEN`, `LINK_INVALID` in `docs/openapi.yaml`; `docs/enums.md` (SignInStep, SecurityEventType, EmailKind),
+  `docs/permissions.md`, derived requirements IDN-001 to IDN-008, AT-IDN-01 and AT-UI-19 in `docs/requirement-test-matrix.csv` (Planned).
+  The contract-first operations are listed as not yet mapped in `ContractConformanceTests`, each naming the stage that maps it; the test
+  fails if one stays listed after it is mapped. Owner decision D02 is recorded as decided.
