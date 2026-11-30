@@ -2333,3 +2333,24 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   - **Evidence:** `IdentityServerTests` (10) on PostgreSQL 16; full suites 312 unit and 335 integration passing (1 opt-in skipped);
     contract lint valid; on the Compose stack alice signed in with password and code, got tokens from `http://localhost:8081/` with
     `amr` pwd and otp, and read `/me` and tenant A's warehouses.
+- **Stage 3 (30 Nov 2026): accounts and email.**
+  - **Endpoints:** `registerAccount`, `confirmEmail`, `resendEmailConfirmation`, `getAuthenticatorSetup`, `enrolAuthenticator`,
+    `getAccountSecurity`, `changePassword`, `regenerateRecoveryCodes`. Contract change first: `SignInStep` gains `SignIn` (enter username
+    and password, after a confirmed email or a reset), and two descriptions were corrected to the built behaviour.
+  - **No account enumeration:** the username is checked first (409 `USERNAME_TAKEN`); a registered email then gets the same 202 as a new
+    one and its owner a notice (at most one per 10 minutes); resending a confirmation always answers 202 (at most one per minute).
+  - **Links:** email confirmation 24 hours (its own token provider), password reset 1 hour; both bound to the security stamp. A used or
+    unknown link is 422 `LINK_INVALID`.
+  - **Authenticator:** the set-up key is stored encrypted at once but counts only after a code confirms it; a reload returns the same
+    key. Identity's `ResetAuthenticatorKeyAsync` also renews the security stamp, which ended the sign-in in progress (found by the
+    tests), so the key is generated and stored without it. Recovery codes are ten random `XXXXX-XXXXX` codes from an alphabet without
+    look-alike characters, stored only as hashes.
+  - **Email sent by the API, not the worker** (a change from the plan): the outbox lives in `idp` (migration 0037), and only the API
+    holds the identity login and keys; several API instances share it with `FOR UPDATE SKIP LOCKED`. Content is encrypted until sent
+    and cleared after; failures back off; given up after 24 hours. SMTP through System.Net.Mail (no new package), so Resend is used on
+    port 587 with STARTTLS (no implicit TLS). Mailpit by default, Resend with `docker-compose.resend.yml`.
+  - **Evidence:** `AccountRegistrationTests` (6) and `IdentityServerTests` (10) on PostgreSQL 16; full suites 312 unit and 343 of 345
+    integration passing (1 opt-in skipped). The one failure is pre-existing and unrelated: `QualityTests`' time-zone test assumes
+    Kiritimati is always one day ahead of Pago Pago, but they are 25 hours apart, so it fails between 10:00 and 11:00 UTC daily. On the
+    Compose stack a new account registered, got its confirmation from Mailpit, confirmed, enrolled, signed in and read its security
+    summary; Resend accepted an SMTP sign-in on port 587 (no mail sent).

@@ -1,6 +1,6 @@
-# REAL EMAIL (DEC-111): sends Keycloak's emails (email verification, password reset) through Resend's SMTP relay instead of the
-# Mailpit simulator. Opt-in only; every message goes to a real inbox. Requires the RESEND_* values in .env and a sending domain
-# verified in Resend.
+# REAL EMAIL (DEC-111, DEC-114): sends identity emails through Resend's SMTP relay instead of the Mailpit simulator: the
+# API's own (confirmation, reset; DEC-114) and, until DEC-114 stage 6 removes it, Keycloak's. Opt-in only; every message goes
+# to a real inbox. Requires the RESEND_* values in .env and a sending domain verified in Resend.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.resend.yml up -d --force-recreate keycloak
 #
@@ -18,3 +18,14 @@ services:
       TI_SMTP_USER: resend
       TI_SMTP_PASSWORD: ${RESEND_APIKEY:?set in .env}
       TI_SMTP_SSL: "true"
+  api:
+    environment:
+      # The platform's own identity emails (DEC-114). Port 587 with STARTTLS: .NET's SMTP client has no implicit TLS (465).
+      Identity__Mail__Host: smtp.resend.com
+      Identity__Mail__Port: "587"
+      Identity__Mail__EnableSsl: "true"
+      Identity__Mail__UserName: resend
+      Identity__Mail__Password: ${RESEND_APIKEY:?set in .env}
+      Identity__Mail__FromAddress: ${RESEND_FROM_ADDRESS:?set in .env, e.g. no-reply@your-verified-domain}
+      Identity__Mail__FromName: ${RESEND_FROM_NAME:-TrustedInventory}
+      Identity__Mail__ReplyTo: ${RESEND_REPLYTO:-}

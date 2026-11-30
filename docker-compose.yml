@@ -152,6 +152,13 @@ services:
       Identity__SigningKey: ${TI_IDENTITY_SIGNING_KEY:?set in .env}
       Identity__EncryptionKey: ${TI_IDENTITY_ENCRYPTION_KEY:?set in .env}
       Identity__LoginUrl: http://localhost:5173/login
+      Identity__WebAppUrl: http://localhost:5173
+      # Identity emails (confirmation, reset) go to the Mailpit SIMULATOR by default (AGT-004); docker-compose.resend.yml sends real mail.
+      Identity__Mail__Host: mailpit
+      Identity__Mail__Port: "1025"
+      Identity__Mail__EnableSsl: "false"
+      Identity__Mail__FromAddress: no-reply@trustedinventory.invalid
+      Identity__Mail__FromName: TrustedInventory (development, simulated mail)
       # SYNTHETIC users (alice, quinn, bob, platform-admin, billing-operator) with the development password and seed (AGT-004).
       Identity__SyntheticUsers__Password: ${TI_DEV_USER_PASSWORD:?set in .env}
       Identity__SyntheticUsers__OtpSecret: ${TI_DEV_OTP_SECRET:?set in .env}
@@ -160,6 +167,7 @@ services:
     depends_on:
       migrator: { condition: service_completed_successfully }
       keycloak: { condition: service_healthy }
+      mailpit: { condition: service_started }
 
   worker:
     build: { <<: *dotnet-build, target: worker }

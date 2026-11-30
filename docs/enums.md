@@ -91,7 +91,7 @@ Changing a value requires a DECISIONS.md entry and a migration.
 
 | Enum | Values | Notes |
 |------|--------|-------|
-| SignInStep | `VerifyEmail`, `EnrolAuthenticator`, `SecondFactor`, `Complete` | Next step of a sign-in; tokens only after `Complete` |
+| SignInStep | `SignIn`, `VerifyEmail`, `EnrolAuthenticator`, `SecondFactor`, `Complete` | Next step of a sign-in; tokens only after `Complete` |
 | SecurityEventType | `AccountRegistered`, `EmailConfirmed`, `SignInSucceeded`, `SignInFailed`, `AccountLocked`, `AuthenticatorEnrolled`, `RecoveryCodeUsed`, `RecoveryCodesRegenerated`, `PasswordChanged`, `PasswordResetRequested`, `PasswordReset`, `AuthenticatorReset` | Append-only security log (IDN-007); never holds passwords, keys, codes or tokens |
 | EmailKind | `ConfirmEmail`, `AlreadyRegistered`, `ResetPassword`, `AuthenticatorReset` | Identity email outbox (IDN-002, IDN-005, IDN-006) |
 

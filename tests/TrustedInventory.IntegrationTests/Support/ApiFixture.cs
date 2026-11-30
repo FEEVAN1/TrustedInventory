@@ -26,6 +26,10 @@ public sealed class ApiFixture : IAsyncLifetime
     /// <summary>In-house issuer of this host (DEC-114): the test server's own address, as a browser would see it.</summary>
     public const string IdentityIssuer = "http://localhost/";
     public const string LoginUrl = "http://localhost:5173/login";
+    public const string WebAppUrl = "http://localhost:5173";
+
+    /// <summary>Identity emails recorded instead of sent (DEC-114 stage 3).</summary>
+    public CapturingMailTransport Mail { get; } = new();
     public const string WebClientId = "trustedinventory-pwa";
     public const string WebRedirectUri = "http://localhost:5173/callback";
     public const string ReauthRedirectUri = "http://localhost:5173/reauth.html";
@@ -84,6 +88,10 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Identity:SigningKey", Convert.ToBase64String(IdentitySigningKey));
             web.UseSetting("Identity:EncryptionKey", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 151)).ToArray()));
             web.UseSetting("Identity:LoginUrl", LoginUrl);
+            web.UseSetting("Identity:WebAppUrl", WebAppUrl);
+            web.UseSetting("Identity:Mail:Host", "smtp.test.invalid");
+            web.UseSetting("Identity:Mail:FromAddress", "no-reply@example.invalid");
+            web.UseSetting("Identity:Mail:PollSeconds", "3600"); // tests send the outbox themselves
             web.UseSetting("Identity:Clients:0:ClientId", WebClientId);
             web.UseSetting("Identity:Clients:0:DisplayName", "TrustedInventory web app (test)");
             web.UseSetting("Identity:Clients:0:RedirectUris:0", WebRedirectUri);
@@ -111,13 +119,16 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Storage:Directory", Path.Combine(Path.GetTempPath(), "ti-objects-simulated-" + Guid.NewGuid().ToString("N")));
             web.UseSetting("Storage:LinkKey", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 201)).ToArray()));
             web.ConfigureServices(services =>
+            {
+                services.AddSingleton<TrustedInventory.Api.Identity.IIdentityMailTransport>(Mail);
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
                 {
                     // Static metadata instead of discovery; every other validation rule stays as in production.
                     o.Configuration = new OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
                     o.Configuration.SigningKeys.Add(TestTokens.SigningKey);
                     o.TokenValidationParameters.IssuerSigningKey = TestTokens.SigningKey;
-                }));
+                });
+            });
         });
     }
 

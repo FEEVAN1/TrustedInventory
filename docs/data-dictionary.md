@@ -538,5 +538,22 @@ authorization codes and their redemption state). Clients are registered at API s
 
 `ti_identity` may only SELECT and INSERT (IDN-007). No password, key, code or token is ever written.
 
+### email_outbox (migration 0037)
+Identity emails queued with the change that causes them and sent by the API's mail service (DEC-114 stage 3).
+
+| Column | Type | Null | Constraint |
+|--------|------|------|------------|
+| id | uuid | N | PK |
+| created_at | timestamptz | N | Given up 24 hours later (its link has expired) |
+| kind | varchar(32) | N | CHECK: `EmailKind` (docs/enums.md) |
+| recipient | varchar(254) | N | |
+| user_id | uuid | Y | |
+| protected_content | text | Y | Subject, text and HTML encrypted with Data Protection; cleared when sent or given up (CHECK: null once sent) |
+| attempts, next_attempt_at | integer, timestamptz | N | Back-off 1, 2, 4 ... minutes, at most an hour |
+| sent_at | timestamptz | Y | |
+| last_error | varchar(500) | Y | Error type or SMTP status only, never content |
+
+`ti_identity`: SELECT, INSERT, UPDATE (no DELETE: the table is also the record of what was sent).
+
 ### data_protection_key
 The Data Protection key ring (sign-in cookie, emailed link tokens, authenticator key encryption). Keys are only added (SELECT, INSERT).

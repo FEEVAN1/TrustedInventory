@@ -6,7 +6,7 @@ using TrustedInventory.Infrastructure.Identity;
 namespace TrustedInventory.Api.Identity;
 
 /// <summary>Next step of a sign-in (contract <c>SignInStep</c>). Tokens are issued only after <see cref="Complete"/>.</summary>
-public enum SignInStep { VerifyEmail, EnrolAuthenticator, SecondFactor, Complete }
+public enum SignInStep { SignIn, VerifyEmail, EnrolAuthenticator, SecondFactor, Complete }
 
 /// <summary>
 /// The <c>ti_signin</c> cookie (DEC-114, contract <c>signInCookie</c>): HttpOnly, SameSite=Strict, Data Protection encrypted. It

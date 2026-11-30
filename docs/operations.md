@@ -124,6 +124,14 @@ alert is raised; blocking stock mutations arrives with the ledger in M2.
 - **Lockouts** lift by themselves after 15 minutes; `idp.security_event` shows `SignInFailed` and `AccountLocked` per account.
 - **Restarts and rebuilds** keep accounts, sessions and keys (all in the database), unlike the development Keycloak (DEC-113).
 
+### Identity email (draft, DEC-114)
+- Confirmation and reset emails wait in `idp.email_outbox` and are sent by every API instance's mail service (rows claimed with
+  `FOR UPDATE SKIP LOCKED`, polled every `Identity:Mail:PollSeconds`, default 5).
+- A message that keeps failing shows `attempts`, `next_attempt_at` and `last_error` (error type or SMTP status). After 24 hours it is
+  given up and its content cleared; the person asks for a new link from the sign-in page.
+- Development sends to the Mailpit simulator (http://localhost:8025); `docker-compose.resend.yml` (or `COMPOSE_FILE` in `.env`) sends
+  through Resend on port 587 with STARTTLS. Recreating only the API: `docker compose up -d --no-deps api`.
+
 ### Stuck outbox (draft)
 - **Symptoms:** rising outbox age, or `OutboxDeadLetter` alerts.
 - Leases expire on their own: a crashed worker's batch is picked up by another after `lease_expires_at`.

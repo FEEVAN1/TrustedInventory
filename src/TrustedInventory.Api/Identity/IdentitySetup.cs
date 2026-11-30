@@ -23,6 +23,15 @@ public static class IdentitySetup
     {
         var connection = DependencyInjection.Required(config, "ConnectionStrings:Identity");
         DependencyInjection.Required(config, "Identity:LoginUrl");
+        DependencyInjection.Required(config, "Identity:WebAppUrl");
+        var mail = config.GetSection("Identity:Mail").Get<IdentityMailOptions>() ?? new IdentityMailOptions();
+        mail.Host = DependencyInjection.Required(config, "Identity:Mail:Host");
+        mail.FromAddress = DependencyInjection.Required(config, "Identity:Mail:FromAddress");
+        services.AddSingleton(mail);
+        services.AddSingleton<IIdentityMailTransport, SmtpIdentityMailTransport>();
+        services.AddScoped<IdentityMailOutbox>();
+        services.AddSingleton<IdentityMailer>();
+        services.AddHostedService(sp => sp.GetRequiredService<IdentityMailer>());
         var keys = IdentityKeys.Load(config);
         services.AddSingleton(keys);
 
@@ -57,10 +66,17 @@ public static class IdentitySetup
                 o.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyz0123456789._-";
                 o.SignIn.RequireConfirmedEmail = true;
                 o.Tokens.AuthenticatorIssuer = "TrustedInventory";
+                o.Tokens.EmailConfirmationTokenProvider = EmailConfirmationTokenProvider.ProviderName;
             })
             .AddUserStore<AccountUserStore>()
             .AddDefaultTokenProviders()
+            .AddTokenProvider<EmailConfirmationTokenProvider>(EmailConfirmationTokenProvider.ProviderName)
             .AddPasswordValidator<AccountPasswordValidator>();
+
+        // Emailed links: password reset for one hour (IDN-005), email confirmation for 24 hours (IDN-002). Both are Data Protection
+        // tokens bound to the account's security stamp, so a reset or a changed password voids earlier links.
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
+        services.Configure<EmailConfirmationTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(24));
 
         // The sign-in cookie: only on the API's own identity routes, never a bearer substitute.
         var strictTransport = !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
@@ -123,4 +139,20 @@ public sealed class IdentityDataSource(Npgsql.NpgsqlDataSource source) : IDispos
     public Npgsql.NpgsqlDataSource Source { get; } = source;
 
     public void Dispose() => Source.Dispose();
+}
+
+/// <summary>Email confirmation links: their own Data Protection purpose and a 24-hour lifetime (IDN-002).</summary>
+public sealed class EmailConfirmationTokenProviderOptions : DataProtectionTokenProviderOptions
+{
+    public EmailConfirmationTokenProviderOptions()
+    {
+        Name = EmailConfirmationTokenProvider.ProviderName;
+        TokenLifespan = TimeSpan.FromHours(24);
+    }
+}
+
+public sealed class EmailConfirmationTokenProvider(IDataProtectionProvider dataProtection, IOptions<EmailConfirmationTokenProviderOptions> options,
+    ILogger<DataProtectorTokenProvider<AccountUser>> logger) : DataProtectorTokenProvider<AccountUser>(dataProtection, options, logger)
+{
+    public const string ProviderName = "EmailConfirmation";
 }

@@ -38,6 +38,7 @@ public static class AccountEndpoints
             .Accepts<SecondFactorRequest>("application/json").Produces<SignInStateResponse>();
         account.MapGet("/session", SessionAsync).WithName("getAccountSession").Produces<AccountSessionResponse>();
         account.MapPost("/sign-out", SignOutAsync).WithName("signOut").Produces(StatusCodes.Status204NoContent);
+        account.MapAccountRegistration(api); // stage 3: registration, confirmation, authenticator, security summary
     }
 
     private static async Task<IResult> SignInAsync(HttpContext http, SignInRequest body, UserManager<AccountUser> users,
@@ -155,7 +156,7 @@ public static class AccountEndpoints
     }
 
     /// <summary>Counts a failed password or code (lockout after five in a row, 15 minutes); true when this failure locked the account.</summary>
-    private static async Task<bool> FailAsync(HttpContext http, UserManager<AccountUser> users, SecurityEventLog log, AccountUser user)
+    internal static async Task<bool> FailAsync(HttpContext http, UserManager<AccountUser> users, SecurityEventLog log, AccountUser user)
     {
         await users.AccessFailedAsync(user);
         await log.WriteAsync(SecurityEventTypes.SignInFailed, user.Id);
@@ -183,7 +184,7 @@ public static class AccountEndpoints
             throw AppException.Forbidden("This request must come from the TrustedInventory web app.");
     }
 
-    private static async Task<T> ReadBodyAsync<T>(HttpContext http)
+    internal static async Task<T> ReadBodyAsync<T>(HttpContext http)
     {
         try
         {
@@ -196,11 +197,11 @@ public static class AccountEndpoints
         }
     }
 
-    private static bool IsSixDigits(string code) => code.Length == 6 && code.All(char.IsAsciiDigit);
+    internal static bool IsSixDigits(string code) => code.Length == 6 && code.All(char.IsAsciiDigit);
 
-    private static AppException InvalidCredentials() =>
+    internal static AppException InvalidCredentials() =>
         new(ErrorCode.InvalidCredentials, "The username, password or code is not correct.");
 
-    private static AppException Locked() =>
+    internal static AppException Locked() =>
         new(ErrorCode.AccountLocked, "Too many failed attempts. The account is locked for 15 minutes.");
 }

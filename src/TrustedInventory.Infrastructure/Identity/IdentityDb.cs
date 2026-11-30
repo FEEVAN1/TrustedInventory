@@ -39,6 +39,26 @@ public sealed class SecurityEvent
     public string? Reason { get; set; }
 }
 
+/// <summary>
+/// One queued identity email (DEC-114): confirmation, reset and notices. The content, which may hold a single-use link, is stored
+/// encrypted with Data Protection and cleared once the message is sent.
+/// </summary>
+public sealed class IdentityEmail
+{
+    public Guid Id { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>docs/enums.md EmailKind.</summary>
+    public string Kind { get; set; } = "";
+    public string Recipient { get; set; } = "";
+    public Guid? UserId { get; set; }
+    public string? ProtectedContent { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset NextAttemptAt { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+    public string? LastError { get; set; }
+}
+
 /// <summary>Data Protection key ring (sign-in cookies, emailed link tokens, encrypted authenticator keys), kept with the accounts
 /// so sign-ins and links survive restarts and container rebuilds.</summary>
 public sealed class DataProtectionKeyRecord
@@ -59,6 +79,7 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options) : IdentityU
 
     public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
     public DbSet<DataProtectionKeyRecord> DataProtectionKeys => Set<DataProtectionKeyRecord>();
+    public DbSet<IdentityEmail> Emails => Set<IdentityEmail>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -88,6 +109,14 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options) : IdentityU
             e.Property(x => x.Reason).HasMaxLength(1000);
         });
         builder.Entity<DataProtectionKeyRecord>().ToTable("data_protection_key");
+        builder.Entity<IdentityEmail>(e =>
+        {
+            e.ToTable("email_outbox");
+            e.Property(x => x.Kind).HasMaxLength(32);
+            e.Property(x => x.Recipient).HasMaxLength(254);
+            e.Property(x => x.LastError).HasMaxLength(500);
+            e.HasIndex(x => new { x.SentAt, x.NextAttemptAt });
+        });
 
         // OpenIddict's own tables, renamed into the schema's convention.
         foreach (var entity in builder.Model.GetEntityTypes())

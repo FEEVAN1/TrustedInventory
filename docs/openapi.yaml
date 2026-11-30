@@ -384,7 +384,7 @@ paths:
       tags:
         - Account
       summary: Get the key for setting up an authenticator app
-      description: Requires the sign-in cookie at the EnrolAuthenticator step. Returns a new shared key and its otpauth URI; it is stored only once enrolment is confirmed with a code.
+      description: Requires the sign-in cookie at the EnrolAuthenticator step. Returns the shared key and its otpauth URI. The key is kept encrypted but does not count until a code from it confirms the enrolment; asking again before that returns the same key.
       x-permission: none
       x-access: none
       security:
@@ -576,7 +576,7 @@ paths:
       tags:
         - Account
       summary: Change the password
-      description: Needs the current password. Ends every other sign-in session of the account.
+      description: Needs the current password (a wrong one counts towards lockout and answers 403 FORBIDDEN). Ends every sign-in session of the account; tokens already issued stay valid until they expire (5 minutes).
       x-permission: authenticated
       x-access: identity
       x-requirements:
@@ -17889,11 +17889,12 @@ components:
     SignInStep:
       type: string
       enum:
+        - SignIn
         - VerifyEmail
         - EnrolAuthenticator
         - SecondFactor
         - Complete
-      description: Next step of a sign-in (DEC-114). Tokens are issued only after Complete.
+      description: Next step of a sign-in (DEC-114). SignIn means enter the username or email and password (after a confirmed email or a reset password). Tokens are issued only after Complete.
     SignupAccepted:
       type: object
       properties:
