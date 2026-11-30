@@ -13,11 +13,12 @@ public static class AuthenticationSetup
 
     /// <summary>
     /// OIDC bearer tokens (IAM-002): issuer, audience, lifetime and signing keys are all validated, and human
-    /// callers must present an MFA authentication method. Settings are required; startup fails without them.
+    /// callers must present an MFA authentication method. Settings are required; startup fails without them. The only issuer is
+    /// the platform's own (DEC-114): <c>AddInHouseIdentity</c>, registered after this, sets its issuer and signing key, so no
+    /// discovery document is ever fetched.
     /// </summary>
     public static IServiceCollection AddApiAuthentication(this IServiceCollection services, IConfiguration config)
     {
-        var authority = DependencyInjection.Required(config, "Auth:Authority");
         var audience = DependencyInjection.Required(config, "Auth:Audience");
         var mfa = new MfaOptions(
             config.GetSection("Auth:Mfa:AcceptedAmr").Get<string[]>() ?? ["mfa", "otp", "hwk", "swk"],
@@ -27,18 +28,10 @@ public static class AuthenticationSetup
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(o =>
             {
-                o.Authority = authority;
-                // Optional: where to read discovery and signing keys when the API reaches the provider by a different address
-                // than the issuer it names (the Compose network, DEC-105). The issuer check below is unchanged: tokens must
-                // still name Auth:Authority exactly.
-                if (config["Auth:MetadataAddress"] is { Length: > 0 } metadata)
-                    o.MetadataAddress = metadata;
                 o.Audience = audience;
                 o.MapInboundClaims = false;
-                o.RequireHttpsMetadata = config.GetValue("Auth:RequireHttpsMetadata", true);
                 o.TokenValidationParameters = new TokenValidationParameters
                 {
-                    ValidIssuer = authority,
                     ValidAudience = audience,
                     ValidateIssuer = true,
                     ValidateAudience = true,

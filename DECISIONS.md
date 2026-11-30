@@ -23,6 +23,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   is committed per project and restore runs in locked mode when `CI=true`.
 
 ## DEC-002 Development identity provider: Keycloak
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the platform issues its own tokens; Keycloak and its realm are removed from the repository. D02 is decided. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted for development; production provider remains D02 (Needs owner)
 - **Decision:** Docker Compose runs Keycloak with a synthetic realm (users per role, TOTP MFA required).
   Integration tests use a signed-token test adapter that issues tokens with controllable `auth_time`
@@ -310,6 +311,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   `/audit/events` pages newest-first by sequence.
 
 ## DEC-031 Worker jobs and development stack (M1)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the identity parts (Keycloak in the development stack, its hostname and realm import); the worker and stack parts stand. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted for development
 - Jobs enumerate tenant ids through `ti_platform`, then work inside a per-tenant `ti_app` transaction as
   `system:worker` with no permissions (TEN-004). Outbox delivery and idempotency cleanup run for Active
@@ -1728,6 +1730,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   API integration tests only; platform consoles and the public signup page are not built.
 
 ## DEC-087 Browser evidence for the remaining write paths; contract gaps they exposed (M6, UI-SCREENS, API-16)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the identity provider finding and its proposed fix: Keycloak is removed, and in-house tokens carry `amr` from the factors actually given. The browser evidence and contract fixes stand. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted, except the identity provider change at the end, which is **proposed** and waits for the owner.
 - **Browser tests:** AT-UI-06 (`web/e2e/transfers-counts.spec.ts`): a transfer created, approved, dispatched, part-received and its
   shortage written off with a second person's signature; a blind count with a scanned bin, a server-calculated variance, an
@@ -2071,6 +2074,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   is now checked in both directions.
 
 ## DEC-103 Swagger UI over the contract, in Development only (M6, DEC-003, API-001)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the discovery placeholder now points at the API's own issuer (`Identity:Issuer`); the rest stands. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (developer tooling; no control changed).
 - **What:** the API serves Swagger UI at `/swagger` and the contract at `/openapi.yaml` when `ASPNETCORE_ENVIRONMENT` is
   `Development` (the Compose stack). The page shows `docs/openapi.yaml` as written, embedded in the API assembly; nothing is generated
@@ -2104,6 +2108,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   stay visible. The browser tests keep their names and roles: the one "Sign in" button, the level-1 heading, the "Medical goods" heading.
 
 ## DEC-105 Development issuer on localhost; no hosts-file entry (M6, IAM-002, supersedes the hostname part of DEC-031)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** there is no separate identity provider, no `Auth:Authority` and no `Auth:MetadataAddress`; the API is the issuer at `http://localhost:8081/`. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner request, 25 Nov 2026: sign-in failed on a machine without the `127.0.0.1 keycloak` hosts entry).
 - **What:** Keycloak issues tokens as `http://localhost:8080` (`KC_HOSTNAME`), the address browsers, scripts and browser tests on
   the host already use. The API inside the Compose network cannot reach `localhost:8080`, so a new optional setting,
@@ -2118,6 +2123,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   applies it; tokens issued before carry the old issuer and are refused, so sign in again.
 
 ## DEC-106 Create an account from the web app (M6, ONB-001, IAM-002, SUI-001; supersedes the account-creation line of DEC-088)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** account creation uses the web app's own pages (`/register`, `/verify-email`) and the second sign-in workaround is gone; the first sign-in sets up the authenticator. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted for development (owner request, 26 Nov 2026). The production identity provider and its registration policy
   remain D02 (Needs owner).
 - **What:** the development realm allows registration. The public header and the signed-out signup page offer **Create account**
@@ -2151,6 +2157,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   is build evidence, not proof that requirements are met (AGENTS.md, Progress reports).
 
 ## DEC-108 Sign-in and create-account pages in the web app's look (M6, UI-002, DEC-104, DEC-106)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the Keycloak theme is deleted; the sign-in and account pages are the web app's own. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner request, 28 Nov 2026: the create-account page "does not look good").
 - **What:** a Keycloak login theme, `deploy/keycloak/themes/trustedinventory` (parent `keycloak.v2`), selected by the realm's
   `loginTheme` and mounted read-only into the Keycloak container. It replaces the dark stock background with the web app's
@@ -2182,6 +2189,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   sign-in issue, not this change).
 
 ## DEC-110 Navbar "Create account" opens the signup dialog; less space above the identity provider's form (M6, UI-002, DEC-106, DEC-108, DEC-109)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the part about the identity provider's form; the navbar "Create account" opening the signup dialog stands. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner request, 28 Nov 2026: the navbar's "Create account" should open the signup page as a popup).
 - **What:** the public header's "Create account" opens the DEC-109 signup dialog on the product page (from the plans page it goes to
   `/signup`, which opens the same dialog). The dialog's "Create account" continues to the identity provider's registration page as
@@ -2195,6 +2203,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   desktop widths against the rebuilt Compose web container.
 
 ## DEC-111 Real email through Resend, opt-in (M6, AGT-004, DEC-106)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the Keycloak mail path; Resend stays opt-in for the API's own identity emails (`docker-compose.resend.yml`). The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner request, 28 Nov 2026: "wire up Resend for email sending").
 - **Conflict:** AGENTS.md rule 4 (AGT-004) keeps development and tests on simulated integrations; the owner wants real email. Resolution:
   Mailpit stays the default for `docker compose up` and for every automated test (AT-UI-18 reads its verification link there, and real
@@ -2249,6 +2258,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   paused). GitHub CI (build, unit, integration, contract, web) passes.
 
 ## DEC-113 The web app's navbar on every identity-provider page (M6, UI-002, DEC-108)
+- **Superseded by DEC-114 (stage 6, 30 Nov 2026):** the Keycloak theme and the `/signin` bridge are gone; the web app's own account pages carry the navbar. The text below is kept as the record of what was decided and tested.
 - **Status:** Adopted (owner requests, 29 Nov 2026: sign-in, create-account and email-verification pages had no navigation, so people
   were trapped there; then "include the main page navbar" instead of a "Back to home" button above the card).
 - **What:** the realm's `displayNameHtml`, which Keycloak shows in the header of every login page, holds the public navbar's links: the
@@ -2270,10 +2280,10 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   afterwards (`docker compose restart api worker`): otherwise they reject new tokens with 401 until their key cache refreshes.
 
 ## DEC-114 In-house identity: the platform issues its own OIDC tokens; Keycloak is removed (resolves D02; M6, IAM-002, IAM-004, ONB-001)
-- **Status:** Adopted (owner decision, 29-30 Nov 2026), built in six stages. Until stage 6, Keycloak stays the running development
-  provider and the existing tests keep using it. The Keycloak decisions it replaces (DEC-002, the identity parts of DEC-031, DEC-087's
-  identity provider finding, DEC-103's discovery placeholder, DEC-105, DEC-106, DEC-108, DEC-110, DEC-111's Keycloak mail path, DEC-113)
-  are marked superseded in stage 6, when Keycloak actually leaves; their text stays as the record of what was decided and tested.
+- **Status:** Adopted (owner decision, 29-30 Nov 2026) and built in six stages; complete with stage 6 (30 Nov 2026), which removed
+  Keycloak. The Keycloak decisions it replaces (DEC-002, the identity parts of DEC-031, DEC-087's identity provider finding, DEC-103's
+  discovery placeholder, DEC-105, DEC-106, DEC-108, DEC-110, DEC-111's Keycloak mail path, DEC-113) are marked superseded; their text
+  stays as the record of what was decided and tested.
 - **Why:** the owner wants identity to be the platform's own code and data, with no separate identity product to run. Keycloak in
   development also wiped accounts on every container recreate, issued tokens without MFA intermittently (DEC-087), needed a separate theme
   kept in step with the app (DEC-108 to DEC-113) and broke API sign-ins for minutes after each key rotation.
@@ -2394,3 +2404,21 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   - **Evidence:** web typecheck and build clean; AT-UI-18 and the new AT-UI-19 (three tests) pass at handheld and desktop widths with
     no WCAG A or AA violations; the whole browser suite, now signing in only through these pages, passes 44 of 44 (30 Nov 2026, run
     file by file on the low-memory machine). No server code changed in this stage, so the .NET suites were not rerun.
+- **Stage 6 (30 Nov 2026): Keycloak removed.**
+  - **One issuer.** The API accepts bearer and re-authentication tokens from its own issuer and key only, given to JwtBearer in process
+    as static configuration, so no discovery document is fetched. `Auth:Authority`, `Auth:MetadataAddress` and
+    `Auth:RequireHttpsMetadata` are gone; `Auth:Audience` and `Auth:ReauthAudiences` stay. Swagger UI's discovery address comes
+    from `Identity:Issuer`.
+  - **Tests:** the integration tests' token helper now signs as the test host's own issuer with the key the fixture configures, so
+    tests use exactly the production validation path and no second issuer is accepted anywhere. The DEC-105 metadata test is replaced
+    by one showing a token with the right key but another issuer is refused.
+  - **Removed:** the `keycloak` Compose service and its health dependency, `KEYCLOAK_ADMIN_PASSWORD`, the realm and theme in
+    `deploy/keycloak`, the Keycloak part of `docker-compose.resend.yml` (it now recreates the API). `deploy/verify-stack.ps1` signs
+    in through the account steps and the code flow. README, deployment checklist, operations, Paystack guide, release evidence and
+    matrix updated; dated evidence that names Keycloak keeps its text and is marked superseded.
+  - **Not changed:** the specification PDF still describes an external identity provider; this decision records the owner's change.
+  - **Evidence:** build clean; 312 unit and 345 integration tests pass (1 opt-in skipped; one fewer than stage 5 because
+    `Auth:Authority` is no longer a required setting); `deploy/verify-stack.ps1` on the stack without Keycloak: bob signs in with
+    password and code, the token names `http://localhost:8081/` with `amr` pwd and otp, `/me` answers, tenant A is refused and tenant
+    B answers. Browser re-checks after the change: approvals (re-authentication), create account, account recovery and security
+    headers pass at both widths (12 of 12). The Keycloak container was removed from the development machine.

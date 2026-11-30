@@ -15,7 +15,7 @@ refuses it, and `Billing__LiveCheckoutEnabled` must stay `false`.
    TI_PAYSTACK_SECRET_KEY=sk_test_...
    ```
    Leave `TI_BILLING_SIM_SECRET` and `TI_INBOX_KEY` set as before.
-3. Give one synthetic Keycloak user the platform billing role: set `Platform__BillingSubjects__0` (API service in
+3. Give one synthetic user the platform billing role: set `Platform__BillingSubjects__0` (API service in
    `docker-compose.yml`) to that user's subject. Use a different user from `platform-admin` (SOD-8).
 4. Start the stack (`docker compose up -d`) and expose the API publicly with a tunnel of your choice to port 8081.
 5. In *Settings → API Keys & Webhooks* (test mode) set the **Webhook URL** to

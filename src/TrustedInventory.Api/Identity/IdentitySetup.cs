@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using TrustedInventory.Infrastructure;
 using TrustedInventory.Infrastructure.Identity;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -122,12 +123,15 @@ public static class IdentitySetup
 
         services.AddHostedService<IdentityStartup>();
 
-        // Accept the in-house issuer and key next to the configured provider's (until DEC-114 stage 6 removes the latter).
-        services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
+        // Bearer tokens come from this issuer only (DEC-114 stage 6): its issuer and public key, given in process as static
+        // configuration, so the API never fetches its own discovery document. Registered after AddApiAuthentication, whose options
+        // callback creates the validation parameters this fills in.
+        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
         {
-            var p = o.TokenValidationParameters;
-            p.ValidIssuers = (p.ValidIssuers ?? []).Append(keys.Issuer.AbsoluteUri).Distinct(StringComparer.Ordinal).ToList();
-            p.IssuerSigningKeys = (p.IssuerSigningKeys ?? []).Append(keys.PublicSigning).ToList();
+            o.Configuration = new OpenIdConnectConfiguration { Issuer = keys.Issuer.AbsoluteUri };
+            o.Configuration.SigningKeys.Add(keys.PublicSigning);
+            o.TokenValidationParameters.ValidIssuer = keys.Issuer.AbsoluteUri;
+            o.TokenValidationParameters.IssuerSigningKey = keys.PublicSigning;
         });
         return services;
     }

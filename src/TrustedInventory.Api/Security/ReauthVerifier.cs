@@ -10,8 +10,8 @@ using TrustedInventory.Application.Errors;
 namespace TrustedInventory.Api.Security;
 
 /// <summary>
-/// DEC-009 re-authentication check. The token must be signed by the configured identity provider (same issuer and
-/// signing keys as bearer tokens), carry an accepted audience (<c>Auth:ReauthAudiences</c>, defaulting to the API
+/// DEC-009 re-authentication check. The token must be signed by the platform's own issuer (same issuer and
+/// signing key as bearer tokens, DEC-114), carry an accepted audience (<c>Auth:ReauthAudiences</c>, defaulting to the API
 /// audience; production adds the PWA client id because ID tokens are addressed to the client), name the caller as
 /// subject, show <c>auth_time</c> no older than 300 seconds, and show MFA. Only its SHA-256 is kept.
 /// </summary>
@@ -27,13 +27,7 @@ public sealed class JwtReauthVerifier(
     public async Task<byte[]> VerifyAsync(string reauthToken, string expectedSubject, CancellationToken ct)
     {
         var options = bearerOptions.Get(JwtBearerDefaults.AuthenticationScheme);
-        var metadata = options.Configuration
-            ?? (options.ConfigurationManager is { } manager ? await manager.GetConfigurationAsync(ct) : null)
-            ?? throw Reauth("The identity provider configuration is unavailable.");
-
         var parameters = options.TokenValidationParameters.Clone();
-        // The provider's keys plus any configured statically, such as the in-house issuer's (DEC-114).
-        parameters.IssuerSigningKeys = metadata.SigningKeys.Concat(options.TokenValidationParameters.IssuerSigningKeys ?? []).ToList();
         var audiences = configuration.GetSection("Auth:ReauthAudiences").Get<string[]>() is { Length: > 0 } configured
             ? configured
             : [options.Audience ?? parameters.ValidAudience];

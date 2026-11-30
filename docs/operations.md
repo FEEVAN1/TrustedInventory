@@ -122,7 +122,7 @@ alert is raised; blocking stock mutations arrives with the ledger in M2.
 - **Data Protection keys** live in `idp.data_protection_key`; never delete rows (cookies, emailed links and encrypted authenticator keys
   depend on them). Production should add key encryption at rest (secret manager or certificate).
 - **Lockouts** lift by themselves after 15 minutes; `idp.security_event` shows `SignInFailed` and `AccountLocked` per account.
-- **Restarts and rebuilds** keep accounts, sessions and keys (all in the database), unlike the development Keycloak (DEC-113).
+- **Restarts and rebuilds** keep accounts, sessions and keys (all in the database).
 
 ### Account recovery (draft, DEC-114)
 - **Forgotten password:** the person uses "Forgot password" on the sign-in page; the emailed link works once, for one hour, and also

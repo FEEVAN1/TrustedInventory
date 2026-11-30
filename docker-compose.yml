@@ -1,11 +1,9 @@
-# Development stack (ARC-004): PostgreSQL 16, Keycloak, migrator, API, worker and PWA.
+# Development stack (ARC-004): PostgreSQL 16, migrator, API, worker, PWA and the Mailpit mail simulator.
 # Copy .env.example to .env and fill every value first. Everything here is synthetic and development-only:
-# the Keycloak realm, users and seed data must never be used for real operations (AGT-004).
+# the synthetic users, their password and authenticator seed, and the seed data must never be used for real operations (AGT-004).
 #
-# Tokens are issued for http://localhost:8080 (KC_HOSTNAME), the address browsers and scripts on the host use, so no
-# hosts-file entry is needed (DEC-105, replacing DEC-031). Inside the network the API reads discovery and signing keys
-# from http://keycloak:8080 (Auth__MetadataAddress; KC_HOSTNAME_BACKCHANNEL_DYNAMIC answers it with in-network
-# endpoints) and still requires the localhost issuer exactly.
+# Identity is the platform's own (DEC-114): the API is the OIDC issuer at http://localhost:8081/, the address browsers and
+# scripts on the host use, and validates its own tokens with its configured key; there is no separate identity provider.
 name: trustedinventory
 
 x-dotnet-build: &dotnet-build
@@ -43,13 +41,10 @@ x-app-settings: &app-settings
   # Development only (DEC-088): browser tests start real workspaces; production keeps the default of 3 per identity per day (ONB-007).
   Saas__Abuse__SignupsPerIdentityPerDay: "50"
   Support__Contact: ${TI_SUPPORT_CONTACT:-Not configured}
-  Auth__Authority: http://localhost:8080/realms/trustedinventory
-  Auth__MetadataAddress: http://keycloak:8080/realms/trustedinventory/.well-known/openid-configuration
   Auth__Audience: trustedinventory-api
   # Re-authentication ID tokens are addressed to the web client (DEC-009, DEC-086: found by the browser approval run).
   Auth__ReauthAudiences__0: trustedinventory-api
   Auth__ReauthAudiences__1: trustedinventory-pwa
-  Auth__RequireHttpsMetadata: "false"
   Platform__AdministratorSubjects__0: 00000000-0000-4000-8000-000000000001
   # Synthetic platform billing operator (DEC-089): a separate person from the operations administrator.
   Platform__BillingSubjects__0: 00000000-0000-4000-8000-000000000005
@@ -92,7 +87,7 @@ services:
     depends_on:
       db-bootstrap: { condition: service_completed_successfully }
 
-  # SYNTHETIC fixture catalog, tenants, subscriptions and memberships for the Keycloak users (development only).
+  # SYNTHETIC fixture catalog, tenants, subscriptions and memberships for the synthetic users (development only).
   seed:
     image: trustedinventory-migrator:dev
     command: ["seed"]
@@ -101,42 +96,7 @@ services:
     depends_on:
       migrator: { condition: service_completed_successfully }
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.4.2
-    command: ["start-dev", "--import-realm"]
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
-      KC_HOSTNAME: http://localhost:8080
-      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
-      KC_HEALTH_ENABLED: "true"
-      # Substituted into the realm import; never stored in the repository.
-      TI_DEV_USER_PASSWORD: ${TI_DEV_USER_PASSWORD:?set in .env}
-      TI_DEV_OTP_SECRET: ${TI_DEV_OTP_SECRET:?set in .env}
-      # Outgoing mail (DEC-111): the Mailpit simulator by default, so nothing leaves this machine and the browser tests can read the
-      # verification links. docker-compose.resend.yml replaces these with Resend's SMTP relay for real email.
-      TI_SMTP_HOST: mailpit
-      TI_SMTP_PORT: "1025"
-      TI_SMTP_FROM: no-reply@trustedinventory.invalid
-      TI_SMTP_FROM_NAME: TrustedInventory (development, simulated mail)
-      TI_SMTP_REPLY_TO: ""
-      TI_SMTP_AUTH: "false"
-      TI_SMTP_USER: ""
-      TI_SMTP_PASSWORD: ""
-      TI_SMTP_SSL: "false"
-    volumes:
-      - ./deploy/keycloak:/opt/keycloak/data/import:ro
-      # Login pages in the web app's look (DEC-108); start-dev does not cache themes, so edits show on reload.
-      - ./deploy/keycloak/themes/trustedinventory:/opt/keycloak/themes/trustedinventory:ro
-    ports: ["8080:8080"]
-    healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
-      interval: 5s
-      timeout: 5s
-      retries: 60
-    depends_on: [mailpit]
-
-  # SIMULATED MAIL (AGT-004, DEC-106): catches Keycloak's verification emails; nothing leaves this machine. Inbox: http://localhost:8025
+  # SIMULATED MAIL (AGT-004, DEC-114): catches the API's identity emails; nothing leaves this machine. Inbox: http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.21.8
     ports: ["8025:8025"]
@@ -169,7 +129,6 @@ services:
     ports: ["8081:8080"]
     depends_on:
       migrator: { condition: service_completed_successfully }
-      keycloak: { condition: service_healthy }
       mailpit: { condition: service_started }
 
   worker:

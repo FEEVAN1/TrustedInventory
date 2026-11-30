@@ -6,16 +6,21 @@ using Microsoft.IdentityModel.Tokens;
 namespace TrustedInventory.IntegrationTests.Support;
 
 /// <summary>
-/// Test identity provider: signs RS256 tokens that the API validates exactly as production tokens
-/// (issuer, audience, lifetime, signature, MFA claim). Simulated; never used outside tests (AGT-004).
+/// Signs RS256 tokens as the test host's own issuer (DEC-114): the issuer address and the signing key the fixture configures, so the
+/// API validates them exactly as the tokens its sign-in issues (issuer, audience, lifetime, signature, MFA claim), with no extra
+/// issuer accepted for tests. Lets tests act as any subject without signing in. Simulated; never used outside tests (AGT-004).
 /// </summary>
 public static class TestTokens
 {
-    public const string Issuer = "https://idp.test.trustedinventory.invalid";
+    public const string Issuer = ApiFixture.IdentityIssuer;
     public const string Audience = "trustedinventory-api";
 
     private static readonly RSA Rsa = RSA.Create(2048);
-    public static readonly RsaSecurityKey SigningKey = new(Rsa) { KeyId = "test-key-1" };
+
+    /// <summary>The issuer's private key; the fixture gives it to the API as <c>Identity:SigningKey</c>.</summary>
+    public static readonly RsaSecurityKey SigningKey = new(Rsa);
+
+    public static byte[] SigningKeyPkcs8() => Rsa.ExportPkcs8PrivateKey();
 
     public static string Issue(string subject, bool mfa = true, DateTimeOffset? authTime = null, string issuer = Issuer,
         string audience = Audience, TimeSpan? lifetime = null, SecurityKey? key = null, string? email = null, bool emailVerified = true)

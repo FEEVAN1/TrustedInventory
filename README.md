@@ -49,7 +49,7 @@ alerts and health signals, the public service status, and per-recipient billing 
 | `src/TrustedInventory.Migrator` | Applies `db/migrations` (`migrate`), dev cluster setup (`bootstrap`), synthetic seed (`seed`), deletion register export and replay after a restore (`export-deletion-register`, `replay-deletions`) |
 | `db/bootstrap`, `db/migrations` | Cluster bootstrap (superuser, once) and versioned SQL migrations (DEC-025) |
 | `db/design/` | M0 draft schema and RLS smoke test (design artefacts, superseded by migrations) |
-| `deploy/` | Dockerfiles, Keycloak development realm, stack verification script |
+| `deploy/` | Dockerfiles, web server configuration, stack verification script |
 | `web/` | React + TypeScript web app (Vite): the section 17 screen inventory and section 29 tenant surfaces; Playwright tests in `web/e2e` |
 | `tests/` | Unit tests and integration tests on real PostgreSQL 16 (Testcontainers) |
 | `docs/openapi.yaml` | API contract (OpenAPI 3.1, contract-first) |
@@ -87,8 +87,8 @@ browser tests and the opt-in benchmark are not run there; they need the Compose 
 
 ## Development stack (Docker Compose)
 
-Starts PostgreSQL 16, cluster bootstrap, migrator, a synthetic seed, Keycloak (realm with OTP-required
-synthetic users), the API, the worker and the web app.
+Starts PostgreSQL 16, cluster bootstrap, migrator, a synthetic seed, the API (which is also the sign-in issuer and seeds the
+OTP-required synthetic users in Development, DEC-114), the worker, the web app and the Mailpit mail simulator.
 
 ```powershell
 # 1. Create .env from the template and replace every placeholder with a random value
@@ -98,10 +98,10 @@ Copy-Item .env.example .env
 # 2. Start everything
 docker compose up -d --build
 
-# 3. Verify: Keycloak login with password + TOTP, token claims, /me, tenant isolation
+# 3. Verify: sign-in with password + TOTP through the API's issuer, token claims, /me, tenant isolation
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy/verify-stack.ps1 -EnvFile .env -User alice
 
-# 4. Browser tests (AT-UI-01 to AT-UI-09) at handheld and desktop widths, about forty minutes. On a machine short of memory run
+# 4. Browser tests (AT-UI-01 to AT-UI-19) at handheld and desktop widths, about an hour. The API must be on Mailpit. On a machine short of memory run
 #    one file at a time: npx playwright test e2e/<file>.spec.ts --project=desktop
 #    Confirm first with `docker compose ps` that api and worker are running.
 cd web; npx playwright install chromium; npm run test:e2e; cd ..
@@ -118,14 +118,14 @@ Building the images is memory-heavy. If Docker stops the build for low memory, c
 |---------|-----|
 | API | http://localhost:8081 (`/health/ready`, `/api/v1/...`) |
 | API contract (Swagger UI, Development only, DEC-103) | http://localhost:8081/swagger (Authorize signs in with a development user) |
-| Keycloak | http://localhost:8080 (realm `trustedinventory`; **Create account** on the web app registers a new user, DEC-106; pages use the app's look, theme in `deploy/keycloak/themes`, DEC-108) |
-| Mail simulator (Mailpit, development only) | http://localhost:8025 (email verification links for new accounts; nothing is sent out) |
-| Real email (Resend, opt-in, DEC-111) | `docker compose -f docker-compose.yml -f docker-compose.resend.yml up -d --force-recreate keycloak` sends Keycloak emails through Resend; `RESEND_*` in `.env`, sender on a Resend-verified domain. Browser tests need Mailpit. |
+| Sign-in (in-house issuer, DEC-114) | http://localhost:5173/login and the other account pages; issuer and discovery at http://localhost:8081/.well-known/openid-configuration. **Create account** registers a new user; accounts survive restarts (they are in the database) |
+| Mail simulator (Mailpit, development only) | http://localhost:8025 (confirmation and password reset links; nothing is sent out) |
+| Real email (Resend, opt-in, DEC-111) | `docker compose -f docker-compose.yml -f docker-compose.resend.yml up -d --no-deps --force-recreate api` sends the identity emails through Resend; `RESEND_*` in `.env`, sender on a Resend-verified domain. Browser tests need Mailpit. |
 | Web | http://localhost:5173 (light-blue theme, DEC-104) |
 | PostgreSQL | localhost:55432 |
 
 Synthetic users: `platform-admin` (platform operations), `billing-operator` (platform billing), `alice`, `quinn`, `bob`, sharing the password and TOTP seed from `.env`.
-No hosts-file entry is needed: tokens name `http://localhost:8080` as issuer (DEC-105). All data is
+No hosts-file entry is needed: tokens name `http://localhost:8081/` as issuer (DEC-114). All data is
 synthetic; the outbox sink and checkpoint retention store are simulations.
 
 ## Database checks

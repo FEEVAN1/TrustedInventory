@@ -1,7 +1,7 @@
 # Continuous integration (DEC-107): the commands in README "Build and test" on every push and pull request.
 # Unit and integration tests run on real PostgreSQL 16 (Testcontainers starts it on the runner's Docker); in-memory providers are
 # not evidence (section 19). The Playwright browser tests (AT-UI-*) and the opt-in section 18 benchmark are not run here: they need
-# the Compose stack with Keycloak and a .env of synthetic secrets. No secrets are used by this workflow.
+# the Compose stack and a .env of synthetic secrets. No secrets are used by this workflow.
 name: ci
 
 on:

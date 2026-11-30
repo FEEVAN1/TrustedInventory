@@ -18,7 +18,6 @@ public sealed class ConfigurationTests(ApiFixture fx)
     [InlineData("ConnectionStrings:Platform")]
     [InlineData("ConnectionStrings:Control")]
     [InlineData("Paging:CursorKey")]
-    [InlineData("Auth:Authority")]
     [InlineData("Auth:Audience")]
     [InlineData("ConnectionStrings:Identity")]
     [InlineData("Identity:Issuer")]
@@ -37,23 +36,25 @@ public sealed class ConfigurationTests(ApiFixture fx)
     }
 
     /// <summary>
-    /// DEC-105: the API may read discovery and signing keys from an in-network address, but the issuer it accepts stays exactly
-    /// Auth:Authority; a token naming the in-network address as issuer is refused.
+    /// DEC-114 stage 6: the platform's own issuer is the only one. Its address and key are configured in process, so no discovery
+    /// document is fetched; a token signed with the right key but naming another issuer is refused.
     /// </summary>
     [Fact]
     [Trait("Requirement", "NFR-CONFIG")]
     [Trait("Requirement", "IAM-002")]
-    public async Task A_separate_metadata_address_changes_where_keys_are_read_not_which_issuer_is_accepted()
+    [Trait("Requirement", "IDN-001")]
+    public async Task Bearer_tokens_are_accepted_only_from_the_in_house_issuer()
     {
-        const string inNetwork = "https://idp-internal.test.trustedinventory.invalid";
-        using var factory = fx.Factory.WithWebHostBuilder(web => web.UseSetting("Auth:MetadataAddress", $"{inNetwork}/.well-known/openid-configuration"));
-        var client = factory.CreateClient();
+        var options = fx.Factory.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
+        Assert.Equal(ApiFixture.IdentityIssuer, options.TokenValidationParameters.ValidIssuer);
+        Assert.Null(options.TokenValidationParameters.ValidIssuers);
+        Assert.Null(options.Authority);
+        Assert.True(string.IsNullOrEmpty(options.MetadataAddress));
+        Assert.Equal(ApiFixture.IdentityIssuer, options.Configuration!.Issuer);
 
-        var options = factory.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
-        Assert.Equal($"{inNetwork}/.well-known/openid-configuration", options.MetadataAddress);
-        Assert.Equal(TestTokens.Issuer, options.TokenValidationParameters.ValidIssuer);
-
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Issue(SeedData.PlatformAdmin, issuer: inNetwork));
+        var client = fx.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            TestTokens.Issue(SeedData.PlatformAdmin, issuer: "https://another-issuer.test.trustedinventory.invalid/"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/me")).StatusCode);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Issue(SeedData.PlatformAdmin));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/me")).StatusCode);

@@ -17,12 +17,12 @@ public static class ContractDocs
         if (!app.Environment.IsDevelopment())
             return app;
 
-        var authority = app.Configuration["Auth:Authority"]!.TrimEnd('/');
+        var authority = app.Configuration["Identity:Issuer"]!.TrimEnd('/');
         var contract = Load().Replace(PlaceholderDiscovery, $"{authority}/.well-known/openid-configuration", StringComparison.Ordinal);
         var identityOrigin = new Uri(authority).GetLeftPart(UriPartial.Authority);
 
         // The API's default policy forbids every page; the UI needs its own scripts and styles, inline styles that Swagger UI sets
-        // on elements, and calls to the identity provider for discovery and the token exchange. Still no framing.
+        // on elements, and calls to the issuer (this API, DEC-114) for discovery and the token exchange. Still no framing.
         var policy = $"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' {identityOrigin}; "
             + "frame-ancestors 'none'";
         app.Use(async (http, next) =>

@@ -1,10 +1,7 @@
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using TrustedInventory.Migrator;
@@ -39,7 +36,8 @@ public sealed class ApiFixture : IAsyncLifetime
     public const string SyntheticOtpSecret = "test-synthetic-otp-seed-0123456789";
     public const string SyntheticPlatformAdmin = "00000000-0000-4000-8000-000000000001";
 
-    private static readonly byte[] IdentitySigningKey = RSA.Create(2048).ExportPkcs8PrivateKey();
+    /// <summary>The issuer's key is the one TestTokens signs with, so test tokens and issued tokens validate alike (DEC-114).</summary>
+    private static readonly byte[] IdentitySigningKey = TestTokens.SigningKeyPkcs8();
 
 
     /// <summary>Synthetic simulator webhook secret (DEC-064); never a real provider secret.</summary>
@@ -107,7 +105,6 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Billing:InboxKey", Convert.ToBase64String(InboxKey));
             web.UseSetting("Paging:CursorKey", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 1)).ToArray()));
             web.UseSetting("Invitations:TokenKey", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 101)).ToArray()));
-            web.UseSetting("Auth:Authority", TestTokens.Issuer);
             web.UseSetting("Auth:Audience", TestTokens.Audience);
             // As in the Compose stack: re-authentication ID tokens are addressed to the web client (DEC-086, DEC-114).
             web.UseSetting("Auth:ReauthAudiences:0", TestTokens.Audience);
@@ -124,13 +121,6 @@ public sealed class ApiFixture : IAsyncLifetime
             web.ConfigureServices(services =>
             {
                 services.AddSingleton<TrustedInventory.Api.Identity.IIdentityMailTransport>(Mail);
-                services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
-                {
-                    // Static metadata instead of discovery; every other validation rule stays as in production.
-                    o.Configuration = new OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
-                    o.Configuration.SigningKeys.Add(TestTokens.SigningKey);
-                    o.TokenValidationParameters.IssuerSigningKey = TestTokens.SigningKey;
-                });
             });
         });
     }
