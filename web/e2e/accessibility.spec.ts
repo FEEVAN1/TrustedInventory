@@ -34,11 +34,34 @@ test("the start page, the menu and every screen pass the WCAG A and AA rules", a
   const found = await violations(page, "start page");
 
   await signInAs(page, "alice");
+  // The menu is a sidebar of foldable groups: a drawer behind the Menu button on a handheld, a sidebar that can be hidden on a desktop.
+  const menuButton = page.getByRole("button", { name: "Menu" });
+  const menu = page.locator("#main-menu");
   if (info.project.name === "handheld") {
-    await page.getByRole("button", { name: "Menu" }).click();
-    await expect(page.locator("#main-menu")).toBeVisible();
+    await expect(menu).toBeHidden();
+    await menuButton.click();
+    await expect(menu).toBeVisible();
+    await expect(page.locator(".sidebar").getByRole("button", { name: "Close" })).toBeFocused();
     found.push(...(await violations(page, "open menu")));
-    await page.getByRole("button", { name: "Menu" }).click();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(menuButton).toBeFocused();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+  } else {
+    await expect(menu).toBeVisible();
+    await menuButton.click();
+    await expect(menu).toBeHidden();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    await menuButton.click();
+    await expect(menu).toBeVisible();
+    // A group folds and unfolds; its links stay in the menu.
+    const setup = menu.getByRole("button", { name: "Setup" });
+    await setup.click();
+    await expect(setup).toHaveAttribute("aria-expanded", "false");
+    await expect(menu.getByRole("link", { name: "Catalog" })).toBeHidden();
+    found.push(...(await violations(page, "menu with a folded group")));
+    await setup.click();
+    await expect(menu.getByRole("link", { name: "Catalog" })).toBeVisible();
   }
   const hrefs = await page.locator("#main-menu a").evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
   expect(hrefs.length).toBeGreaterThanOrEqual(20);
