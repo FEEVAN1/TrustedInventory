@@ -330,12 +330,33 @@ function SignedOut() {
   );
 }
 
+/** Why a workspace address is not accepted, in plain words; null when it is fine (same rule as the server, ONB-002). */
+function slugProblem(slug: string): string | null {
+  if (/[^a-z0-9-]/.test(slug)) return "Use only lowercase letters, digits and hyphens: no spaces, dots or other characters.";
+  if (slug.length < 3) return "Use at least 3 characters.";
+  if (slug.length > 63) return "Use at most 63 characters.";
+  if (slug.startsWith("-") || slug.endsWith("-")) return "Start and end with a letter or digit, not a hyphen.";
+  return null;
+}
+
+/** A workspace address suggested from the business name: "Acme Stores Ltd." becomes "acme-stores-ltd". */
+function slugFrom(name: string): string {
+  return name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63).replace(/-+$/, "");
+}
+
+/** "a, b and c". */
+function listOf(items: string[]): string {
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
 function SignupForm({ onAccepted }: { onAccepted: (a: SignupAccepted) => void }) {
   const [plans, failure, reload] = usePlans();
   const wanted = new URLSearchParams(location.search).get("plan");
   const [plan, setPlan] = useState<string>(wanted ?? "");
   const [businessName, setBusinessName] = useState("");
   const [slug, setSlug] = useState("");
+  // Until the person edits the address, it follows the business name, so a name with spaces never leaves an invalid address behind.
+  const [slugEdited, setSlugEdited] = useState(false);
   const [country, setCountry] = useState("NG");
   const [accepted, setAccepted] = useState(false);
   useEffect(() => { if (!plan && plans && plans[0]) setPlan(plans[0].id); }, [plans, plan]);
@@ -344,13 +365,27 @@ function SignupForm({ onAccepted }: { onAccepted: (a: SignupAccepted) => void })
     body: { businessName, requestedSlug: slug, billingCountry: country, planVersionId: plan, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION },
   }), [businessName, slug, country, plan]);
   const [command, send] = useCommand(run, onAccepted);
-  const ready = businessName.trim() && /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(slug) && /^[A-Z]{2}$/.test(country) && plan && accepted;
+  const slugError = slug ? slugProblem(slug) : null;
+  const countryError = country && !/^[A-Z]{2}$/.test(country) ? "Use the two-letter country code, for example NG." : null;
+  // What still stops the form, named next to the button so a disabled button is never a mystery.
+  const missing = [
+    !businessName.trim() && "a business name",
+    (!slug || slugError) && "a valid workspace address",
+    (!country || countryError) && "a billing country",
+    !plan && "a plan",
+    !accepted && "acceptance of the terms",
+  ].filter(Boolean) as string[];
+  const ready = missing.length === 0;
   return (
     <form className="panel" aria-label="Business details" onSubmit={(e) => { e.preventDefault(); if (ready) send(); }}>
-      <label>Business name <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} required autoComplete="organization" /></label>
-      <label>Workspace address <input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} required aria-describedby="slug-help" /></label>
+      <label>Business name <input value={businessName} onChange={(e) => { setBusinessName(e.target.value); if (!slugEdited) setSlug(slugFrom(e.target.value)); }} required autoComplete="organization" /></label>
+      <label>Workspace address <input value={slug} onChange={(e) => { setSlugEdited(true); setSlug(e.target.value.toLowerCase()); }} required
+        aria-invalid={slugError ? true : undefined} aria-describedby={slugError ? "slug-error slug-help" : "slug-help"} /></label>
+      {slugError && <p id="slug-error" className="field-error">{slugError}</p>}
       <p id="slug-help" className="muted">Lowercase letters, digits and hyphens, 3 to 63 characters, starting and ending with a letter or digit. It only names the workspace; it grants nothing.</p>
-      <label>Billing country (ISO code) <input value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} required maxLength={2} /></label>
+      <label>Billing country (ISO code) <input value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} required maxLength={2}
+        aria-invalid={countryError ? true : undefined} aria-describedby={countryError ? "country-error" : undefined} /></label>
+      {countryError && <p id="country-error" className="field-error">{countryError}</p>}
       <fieldset>
         <legend>Plan</legend>
         {failure ? <FailureView failure={failure} onRetry={reload} /> : !plans ? <p role="status" className="muted">Loading plans…</p>
@@ -363,7 +398,8 @@ function SignupForm({ onAccepted }: { onAccepted: (a: SignupAccepted) => void })
       <label className="inline"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
         I accept the terms of service (version {TERMS_VERSION}) and the privacy notice (version {PRIVACY_VERSION}).</label>
       <p className="muted">These versions are drafts until the final texts are published; your acceptance is recorded with the version shown.</p>
-      <button type="submit" disabled={!ready || command.state === "sending"}>Create the workspace</button>
+      <button type="submit" disabled={!ready || command.state === "sending"} aria-describedby={ready ? undefined : "signup-missing"}>Create the workspace</button>
+      {!ready && <p id="signup-missing" className="hint">Still needed: {listOf(missing)}.</p>}
       {command.state === "sending" && <p role="status" className="muted">Sending… waiting for the server.</p>}
       {command.state === "failed" && <SignupFailure failure={command.failure} onRetry={send} />}
     </form>
