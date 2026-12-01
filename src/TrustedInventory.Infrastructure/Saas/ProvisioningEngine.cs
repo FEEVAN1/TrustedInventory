@@ -369,9 +369,10 @@ public sealed class ProvisioningEngine(ControlDataSource control, TimeProvider c
     private static async Task EnsurePlanAsync(NpgsqlConnection conn, NpgsqlTransaction tx, Guid planId, CancellationToken ct)
     {
         var ok = await ScalarAsync<bool>(conn, tx,
-            "SELECT EXISTS (SELECT 1 FROM cp.plan_version WHERE id = @p AND published_at IS NOT NULL AND is_public)", ct, ("p", planId));
+            "SELECT EXISTS (SELECT 1 FROM cp.plan_version p WHERE p.id = @p AND p.published_at IS NOT NULL AND p.is_public AND NOT EXISTS (SELECT 1 FROM cp.plan_version n WHERE n.plan_code = p.plan_code AND n.published_at IS NOT NULL AND n.is_public AND n.version > p.version))", ct,
+            ("p", planId));
         if (!ok)
-            throw AppException.Validation("planVersionId", "Choose a published plan.");
+            throw AppException.Validation("planVersionId", "Choose a published plan; a plan with a newer version is no longer offered.");
     }
 
     /// <summary>A slug is taken by a tenant or reserved by another live signup.</summary>
@@ -492,7 +493,10 @@ public sealed class ProvisioningEngine(ControlDataSource control, TimeProvider c
     }
 }
 
-/// <summary>Published, public plans with currently active prices, read without tenant context (ti_app policy).</summary>
+/// <summary>
+/// The newest published public version of each plan, with its currently active prices, read without tenant context (ti_app policy).
+/// Superseded versions stay with the subscriptions contracted on them but are not offered again (ENT-001, DEC-118).
+/// </summary>
 public sealed class PlanCatalog(AppDataSource app) : IPlanCatalog
 {
     public async Task<IReadOnlyList<PlanView>> ListPublishedAsync(DateTimeOffset now, CancellationToken ct)
@@ -501,7 +505,8 @@ public sealed class PlanCatalog(AppDataSource app) : IPlanCatalog
         var plans = new Dictionary<Guid, (Guid Id, string Code, int Version, string Name, string[] Features, string Quotas, DateTimeOffset Published, int TrialDays, int Revision)>();
         await using (var cmd = new NpgsqlCommand("""
             SELECT id, plan_code, version, display_name, features, quotas::text, published_at, trial_days, revision
-            FROM cp.plan_version WHERE published_at IS NOT NULL AND is_public
+            FROM cp.plan_version p WHERE p.published_at IS NOT NULL AND p.is_public
+              AND NOT EXISTS (SELECT 1 FROM cp.plan_version n WHERE n.plan_code = p.plan_code AND n.published_at IS NOT NULL AND n.is_public AND n.version > p.version)
             """, conn))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
         {

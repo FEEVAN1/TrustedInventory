@@ -451,7 +451,7 @@ acceptance happens before the invitee is a member, so `ti_control` reads (not cr
 
 | Table | Purpose | Key constraints | `ti_app` access |
 |-------|---------|-----------------|-----------------|
-| plan_version | Plan code + version, features, quota map, `trial_days` (default 14), draft `revision` (ETag) | `(plan_code, version)` unique; immutable once published | SELECT published public rows, plus the plan its own subscription or scheduled change names (`subscribed_read`, 0017) |
+| plan_version | Plan code + version, features, quota map, `trial_days` (default 14), draft `revision` (ETag) | `(plan_code, version)` unique; immutable once published, except `display_name` (renamed with its revision, guard since 0038, DEC-117) | SELECT published public rows, plus the plan its own subscription or scheduled change names (`subscribed_read`, 0017) |
 | price_version | Amount per plan version, currency, interval, `display_approved` (false; no route sets it, D09) | Minor units ≥ 0; exponent 0–4; ISO currency; immutable once referenced (trigger), except a one-time provider link (0017); added to drafts only (DEC-062) | SELECT prices of published plans, plus those its own subscription, change or checkout names |
 | billing_account | One per tenant | `tenant_id` unique; `(provider, provider_customer_id)` unique | SELECT own row **without** `tax_reference` |
 | subscription | One per tenant | `tenant_id` unique; state-dependent CHECKs (Trialing needs trial dates, Active needs price and period, PastDue needs grace_end); `revision` bumps on every change | SELECT own |
@@ -463,7 +463,7 @@ acceptance happens before the invitee is a member, so `ti_control` reads (not cr
 | webhook_inbox | Verified provider events, from webhooks or the reconciliation catch-up (`received_via`, 0020) | `(provider, event_id)` unique; encrypted payload, redacted summary; `failure_code` (0017) | none |
 | billing_task | Operator tasks: reconciliation differences, unknown references, disputes, refunds, chargebacks (0017) | `dedupe_key` unique (one task per cause); Resolved needs resolved_at, resolved_by and resolution | none |
 | billing_sync_state | Reconciliation cursor per provider (0017) | provider is the key | none |
-| catalog_event | Who created, priced or published a plan version and why (0017) | Append-only (trigger); a price event names its price | none |
+| catalog_event | Who created, priced, published or renamed a plan version and why (0017; `PlanVersionRenamed` with the old and new name since 0038) | Append-only (trigger); a price event names its price | none |
 | billing_notice | Notices from verified billing events (SubscriptionActivated, PaymentFailed, PaymentRecovered; PlanChangeBlocked and PlanChangeApplied from 0019; PaymentReminder from 0020), relayed to the tenant outbox by the worker (0018, DEC-064) | `dedupe_key` unique; immutable except `relayed_at`, set once | SELECT own; UPDATE `relayed_at` only |
 | provisioning_job | Resumable signup provisioning | `signup_key` unique; tenant id allocated up front; Ready ⇔ ready_at | none |
 | terms_acceptance | Terms/privacy/subscription-terms evidence | Append-only | none |

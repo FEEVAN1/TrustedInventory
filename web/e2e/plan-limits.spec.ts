@@ -1,6 +1,6 @@
-// AT-UI-16 (SUI-003, ENT-003, LFC-001, DEC-097): restrictions and plan limits on screen. Bob signs up a Starter workspace (one warehouse)
+// AT-UI-16 (SUI-003, ENT-003, LFC-001, DEC-097): restrictions and plan limits on screen. Bob signs up a Personal (plan code starter) workspace (one warehouse)
 // through the API without a trial (one trial per person), so it starts billing-restricted with no entitlement: the banner says so,
-// recalls still load, and adding a warehouse is refused with a link to billing. Complimentary Starter access (requested by billing, approved by
+// recalls still load, and adding a warehouse is refused with a link to billing. Complimentary Personal access (requested by billing, approved by
 // operations, through the API) lifts the restriction: the first warehouse is added and the second is refused by the plan limit, naming
 // the limit and linking to an upgrade. The grant is revoked at the end. Every page passes the WCAG A and AA rules.
 import { expect, test, type Page } from "@playwright/test";
@@ -78,7 +78,7 @@ test("a restricted workspace keeps safety screens, and plan limits are named wit
   await expect(form.getByTestId("recovery")).toHaveText("Go to billing");
   found.push(...(await axeViolations(page, "restricted write")));
 
-  // Complimentary Starter access lifts the restriction (DEC-094), with Starter's limits.
+  // Complimentary Personal (starter) access lifts the restriction (DEC-094), with its limits.
   const grant = await as<{ id: string; version: number }>("billing-operator", "/platform/v1", "/billing/complimentary-access",
     { tenantId, planVersionId: starter.id, expiresAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), reason: `AT-UI-16 ${run}` });
   const approved = await as<{ version: number }>("platform-admin", "/platform/v1", `/billing/complimentary-access/${grant.id}/approve`,

@@ -2461,3 +2461,31 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   `Controls_the_database_fixes_cannot_be_changed_through_settings`; 312 unit and 353 integration tests pass (1 opt-in skipped). The
   settings screen shows the three settings as fields and the fixed controls as read-only facts; browser runs of administration,
   screens, accessibility, receive-to-dispatch, transfers and counts, returns and tasks pass at both widths.
+
+## DEC-117 Plan names Personal, SMEs and Enterprise; a published plan's display name can be renamed (S2, ENT-001; part of D09)
+- **Status:** Adopted (owner decision, 1 Dec 2026: "Starter to Personal, Growth to SMEs, Enterprise should remain unchanged"; rename
+  in place chosen over new plan versions).
+- **Conflict:** a published plan version is immutable (0004 `cp.plan_version_guard`, ENT-001), so a subscription's contracted terms
+  never change. Its display name was frozen with those terms, so a rename meant publishing new versions, and every published public
+  version stays on the plans page: the old and new names would show side by side, and existing workspaces would keep the old name.
+- **Resolution:**
+  - The display name is a label, not a contracted term: `renamePlanVersion` (`POST /platform/v1/plan-versions/{id}/rename`,
+    `platform.billing.manage`, If-Match revision, a reason) changes only `display_name` of a draft or published version and records a
+    `PlanVersionRenamed` catalog event with the old and new name, actor and reason. Migration 0038 lets the guard accept an update of a
+    published row only when every column but `display_name` and `revision` is unchanged; deletion stays refused. Features, limits,
+    trial, publication and prices stay frozen. Invoices never read the display name, so billing history is unchanged.
+  - Plan names (part of D09): `starter` is shown as **Personal**, `growth` as **SMEs**, `enterprise` stays **Enterprise**. Plan codes
+    are internal identifiers and do not change. The synthetic fixture catalog carries the same names with its "(fixture)" marker.
+  - Still open in D09: quotas, trials, taxes and prices.
+
+## DEC-118 Only the newest published version of a plan is offered (S2, ENT-001, ONB-001, BIL-001)
+- **Status:** Adopted (owner request, 1 Dec 2026: "fix the plans page to show only the newest version").
+- **Conflict:** every published public plan version was listed and could be chosen at signup, checkout and plan change. Prices change by
+  publishing a new version (published versions are frozen, ENT-001), so the plans page would show a plan's old and new version side by
+  side, and an old price could still be bought by its id from a stale page or the API.
+- **Resolution:** a version is *current* when no newer version of the same plan code is published and public. The public plan list
+  (`listPlans`), signup, checkout and plan change offer current versions only; a superseded one is refused as an unknown price or
+  plan (404 at checkout and plan change, 422 `planVersionId` at signup). A workspace already contracted on a superseded version keeps
+  it: it can still check out or switch billing interval on its own version (ENT-001). A newer version published but not public (a
+  contract-only version) does not supersede the public one.
+- **Evidence:** `CatalogTests.Only_the_newest_published_version_of_a_plan_is_listed_and_offered`.

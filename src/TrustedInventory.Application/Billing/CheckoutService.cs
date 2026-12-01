@@ -30,7 +30,15 @@ public sealed record BillingActor(Guid TenantId, string Subject, string? Request
 public sealed record BillingAccountRow(Guid Id, string LegalName, string Country, string ContactEmail, string? Provider, string? ProviderCustomerId);
 
 public sealed record CheckoutPriceRow(Guid PriceVersionId, Guid PlanVersionId, string PlanCode, bool PlanPublished, bool PlanPublic, string Currency,
-    long MinorUnits, int Exponent, BillingInterval Interval, DateTimeOffset ActiveFrom, DateTimeOffset? ActiveTo, string? Provider, string? ProviderPriceRef);
+    long MinorUnits, int Exponent, BillingInterval Interval, DateTimeOffset ActiveFrom, DateTimeOffset? ActiveTo, string? Provider, string? ProviderPriceRef,
+    bool PlanCurrent = true)
+{
+    /// <summary>
+    /// Offered to this workspace: the newest published public version of its plan, or the version the workspace is already contracted on
+    /// (ENT-001: existing subscriptions keep their version; superseded versions are not sold again).
+    /// </summary>
+    public bool OfferedTo(Guid contractedPlanVersionId) => PlanPublished && ((PlanPublic && PlanCurrent) || PlanVersionId == contractedPlanVersionId);
+}
 
 public sealed record CheckoutContext(SubscriptionState Subscription, Guid ContractedPlanVersionId, BillingAccountRow Account, CheckoutPriceRow? Price);
 
@@ -175,7 +183,7 @@ public sealed class CheckoutService(ICheckoutStore store, IBillingProvider provi
         var context = await store.LoadAsync(tenantId, priceVersionId, ct) ?? throw AppException.NotFound("Subscription");
         var now = clock.GetUtcNow();
         var price = context.Price;
-        if (price is null || !price.PlanPublished || !(price.PlanPublic || price.PlanVersionId == context.ContractedPlanVersionId)
+        if (price is null || !price.OfferedTo(context.ContractedPlanVersionId)
             || !provider.Supports(price.Currency) || price.ActiveFrom > now || (price.ActiveTo is { } to && to <= now))
             throw AppException.NotFound("Price");
         if (context.Subscription is SubscriptionState.Active or SubscriptionState.PastDue)

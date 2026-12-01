@@ -332,7 +332,26 @@ function PlanCard({ plan, onDone }: { plan: PlanVersion; onDone: () => void }) {
           <p className="muted">XTS is the test currency and is never shown to customers; live charging stays refused until approved (DEC-068).</p>
         </>
       )}
+      <RenamePlan plan={plan} onDone={onDone} />
     </div>
+  );
+}
+
+/** Renames a draft or published version: only its display name changes; features, limits and prices stay as contracted (DEC-117). */
+function RenamePlan({ plan, onDone }: { plan: PlanVersion; onDone: () => void }) {
+  const [name, setName] = useState(plan.name);
+  const [why, setWhy] = useState("");
+  return (
+    <details>
+      <summary>Rename</summary>
+      <p className="muted">Changes only the name customers see{plan.status === "Draft" ? "" : ", including on existing workspaces"}. Features, limits,
+        trial and prices stay as they are.</p>
+      <Field label="New display name" value={name} onChange={setName} />
+      <Field label="Why the name changes" value={why} onChange={setWhy} />
+      <Act label="Save the name" disabled={!name.trim() || name.trim() === plan.name || !why.trim()}
+        run={() => platform(`/plan-versions/${plan.id}/rename`, { ifMatch: plan.revision, body: { name: name.trim(), reason: why } })}
+        onDone={onDone} okText="Renamed." />
+    </details>
   );
 }
 

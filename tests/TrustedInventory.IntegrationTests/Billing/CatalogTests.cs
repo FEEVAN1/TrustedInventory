@@ -87,6 +87,108 @@ public sealed class CatalogTests(ApiFixture fx)
 
     [Fact]
     [Trait("Requirement", "ENT-001")]
+    [Trait("Requirement", "ONB-001")]
+    public async Task Only_the_newest_published_version_of_a_plan_is_listed_and_offered()
+    {
+        var client = Billing();
+        var code = Code();
+        async Task<string> PublishAsync()
+        {
+            var draft = await (await client.PostJsonAsync("/platform/v1/plan-versions", Plan(code))).ExpectAsync(HttpStatusCode.Created);
+            var id = (string)draft["id"]!;
+            await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id}/price-versions", Price(), "\"1\"")).ExpectAsync(HttpStatusCode.Created);
+            await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id}/publish", new { reason = "go" }, "\"2\"")).ExpectAsync(HttpStatusCode.OK);
+            return id;
+        }
+
+        var v1 = await PublishAsync();
+        Assert.Contains(v1, await PublicPlanIdsAsync());
+
+        // A draft v2 changes nothing; publishing it supersedes v1 on the plans page (DEC-118).
+        var draft2 = await (await client.PostJsonAsync("/platform/v1/plan-versions", Plan(code))).ExpectAsync(HttpStatusCode.Created);
+        Assert.Contains(v1, await PublicPlanIdsAsync());
+        var id2 = (string)draft2["id"]!;
+        await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id2}/price-versions", Price(), "\"1\"")).ExpectAsync(HttpStatusCode.Created);
+        await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id2}/publish", new { reason = "new price" }, "\"2\"")).ExpectAsync(HttpStatusCode.OK);
+        var listed = await PublicPlanIdsAsync();
+        Assert.Contains(id2, listed);
+        Assert.DoesNotContain(v1, listed);
+
+        // A new signup cannot choose the superseded version, even by its id.
+        var signup = new HttpRequestMessage(HttpMethod.Post, "/api/v1/saas/signup")
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(new
+            {
+                businessName = "Synthetic Superseded", requestedSlug = $"sup-{Guid.NewGuid():N}"[..20], billingCountry = "NG", planVersionId = v1,
+                termsVersion = "terms-2026-11", privacyVersion = "privacy-2026-11",
+            }),
+        };
+        signup.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var problem = await (await fx.Client($"user-superseded-{Guid.NewGuid():N}", tenantId: null).SendAsync(signup))
+            .ExpectProblemAsync(HttpStatusCode.UnprocessableEntity, "VALIDATION_FAILED");
+        Assert.Contains(problem["errors"]!.AsArray(), e => (string?)e!["field"] == "planVersionId");
+    }
+
+    [Fact]
+    [Trait("Requirement", "ENT-001")]
+    public async Task A_published_plan_can_be_renamed_while_every_contracted_term_stays_frozen()
+    {
+        var client = Billing();
+        var draft = await (await client.PostJsonAsync("/platform/v1/plan-versions", Plan(Code()))).ExpectAsync(HttpStatusCode.Created);
+        var id = Guid.Parse((string)draft["id"]!);
+        await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id}/price-versions", Price(), "\"1\"")).ExpectAsync(HttpStatusCode.Created);
+        var published = await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id}/publish", new { reason = "go" }, "\"2\""))
+            .ExpectAsync(HttpStatusCode.OK);
+
+        // Preconditions, a reason and a real name are required; operations staff cannot rename (DEC-117).
+        await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id}/rename", new { name = "Personal", reason = "D09 names" }))
+            .ExpectProblemAsync((HttpStatusCode)428, "PRECONDITION_REQUIRED");
+        await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id}/rename", new { name = "Personal", reason = "D09 names" }, "\"2\""))
+            .ExpectProblemAsync(HttpStatusCode.PreconditionFailed, "VERSION_CONFLICT");
+        await (await client.PostJsonAsync($"/platform/v1/plan-versions/{id}/rename", new { name = " ", reason = "D09 names" }, "\"3\""))
+            .ExpectProblemAsync(HttpStatusCode.UnprocessableEntity, "VALIDATION_FAILED");
+        await (await fx.Client(SeedData.PlatformAdmin, tenantId: null).PostJsonAsync($"/platform/v1/plan-versions/{id}/rename",
+                new { name = "Personal", reason = "D09 names" }, "\"3\""))
+            .ExpectProblemAsync(HttpStatusCode.Forbidden, "FORBIDDEN");
+
+        var renamed = await client.PostJsonAsync($"/platform/v1/plan-versions/{id}/rename", new { name = "  Personal  ", reason = "D09 names" }, "\"3\"");
+        var plan = await renamed.ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("\"4\"", renamed.ETag());
+        Assert.Equal("Personal", (string?)plan["name"]);
+        Assert.Equal("Published", (string?)plan["status"]);
+        foreach (var field in new[] { "planCode", "version", "features", "limits", "trialDays", "publishedAt", "prices" })
+            Assert.True(JsonNode.DeepEquals(published[field], plan[field]), $"{field} changed on rename");
+        Assert.Contains((string)plan["id"]!, await PublicPlanIdsAsync());
+
+        // The catalog records who renamed it, why, and from what.
+        await using var conn = new NpgsqlConnection(fx.ControlConnection);
+        await conn.OpenAsync();
+        await using (var cmd = new NpgsqlCommand("""
+            SELECT actor_subject || '|' || reason || '|' || (detail->>'from') || '|' || (detail->>'to') FROM cp.catalog_event
+            WHERE plan_version_id = @id AND action = 'PlanVersionRenamed'
+            """, conn))
+        {
+            cmd.Parameters.AddWithValue("id", id);
+            Assert.Equal($"{SeedData.PlatformBilling}|D09 names|{(string)draft["name"]!}|Personal", (string?)await cmd.ExecuteScalarAsync());
+        }
+
+        // The guard lets nothing else through, not even alongside a rename.
+        foreach (var sql in new[]
+                 {
+                     "UPDATE cp.plan_version SET display_name = 'Other', revision = revision + 1, trial_days = trial_days + 1 WHERE id = @id",
+                     "UPDATE cp.plan_version SET display_name = 'Other', revision = revision + 1, features = ARRAY['core_inventory','telemetry'] WHERE id = @id",
+                     "UPDATE cp.plan_version SET display_name = 'Other', revision = revision + 1, is_public = false WHERE id = @id",
+                     "DELETE FROM cp.plan_version WHERE id = @id",
+                 })
+        {
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("id", id);
+            await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync());
+        }
+    }
+
+    [Fact]
+    [Trait("Requirement", "ENT-001")]
     public async Task Catalog_evidence_is_append_only_and_a_published_plan_rejects_direct_edits()
     {
         var client = Billing();

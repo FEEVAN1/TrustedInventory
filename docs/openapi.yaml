@@ -8558,7 +8558,7 @@ paths:
       tags:
         - Plans
       summary: List published plans
-      description: Public. Published plan and price versions with approved display prices only; draft and contract-only entries are hidden (section 28).
+      description: Public. The newest published version of each plan, with its prices (display only when approved); draft, contract-only and superseded versions are hidden (section 28, DEC-118). Signup, checkout and plan change accept only these versions, or the version a workspace is already contracted on.
       x-permission: none
       x-access: none
       x-requirements:
@@ -10774,6 +10774,63 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /platform/v1/plan-versions/{id}/rename:
+    servers:
+      - url: /
+        description: Platform console routes are served at /platform/v1, outside /api/v1 (DEC-037).
+    post:
+      operationId: renamePlanVersion
+      tags:
+        - PlatformBilling
+      summary: Rename a plan version
+      description: >-
+        Changes only the display name of a draft or published plan version (DEC-117). Features, limits, trial, publication and prices stay
+        as they are, so contracted terms never change (ENT-001); the old and new names, actor and reason are recorded as a catalog event.
+      x-permission: platform.billing.manage
+      x-access: platform
+      x-requirements:
+        - ENT-001
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenamePlanVersionRequest"
+      responses:
+        "200":
+          description: Completed.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "422":
@@ -13780,6 +13837,17 @@ components:
           $ref: "#/components/schemas/ReauthToken"
       required:
         - reauthToken
+      additionalProperties: false
+    RenamePlanVersionRequest:
+      type: object
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+        reason:
+          $ref: "#/components/schemas/Reason"
+      required:
+        - name
+        - reason
       additionalProperties: false
     ReturnPath:
       type: string

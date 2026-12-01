@@ -108,6 +108,31 @@ public sealed class BillingCatalogStore(ControlDataSource control) : IBillingCat
         return (await ReadPlansAsync(conn, null, " WHERE id = @id", ct, ("id", planVersionId))).Single();
     }
 
+    public async Task<CatalogPlanRow> RenameAsync(Guid planVersionId, int expectedRevision, string name, CatalogChange change, CancellationToken ct)
+    {
+        await using var conn = await control.Source.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        string current;
+        await using (var cmd = new NpgsqlCommand("SELECT revision, display_name FROM cp.plan_version WHERE id = @id FOR UPDATE", conn, tx))
+        {
+            cmd.Parameters.AddWithValue("id", planVersionId);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            if (!await r.ReadAsync(ct))
+                throw AppException.NotFound("Plan version");
+            if (r.GetInt32(0) != expectedRevision)
+                throw AppException.VersionConflict();
+            current = r.GetString(1);
+        }
+        if (current == name)
+            throw AppException.Validation("name", "The plan version already has this name.");
+        // The 0038 guard accepts exactly this change on a published row: the name and the revision, nothing else (DEC-117).
+        await ExecAsync(conn, tx, "UPDATE cp.plan_version SET display_name = @name, revision = revision + 1 WHERE id = @id", ct,
+            ("id", planVersionId), ("name", name));
+        await RecordAsync(conn, tx, "PlanVersionRenamed", planVersionId, null, change, new { from = current, to = name }, ct);
+        await tx.CommitAsync(ct);
+        return (await ReadPlansAsync(conn, null, " WHERE id = @id", ct, ("id", planVersionId))).Single();
+    }
+
     private static async Task LockDraftAsync(NpgsqlConnection conn, NpgsqlTransaction tx, Guid id, int expectedRevision, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand("SELECT revision, published_at FROM cp.plan_version WHERE id = @id FOR UPDATE", conn, tx);

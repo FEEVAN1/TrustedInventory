@@ -80,6 +80,15 @@ test("operations and billing staff use their consoles and are refused each other
     await plan.getByLabel("Reason").fill("AT-UI-11 test price");
     await plan.getByRole("button", { name: "Add price" }).click();
     await expect(plan.getByRole("listitem").filter({ hasText: "XTS 25.50 per month" })).toContainText("Not shown");
+    // Rename changes only the display name (DEC-117); the version keeps its code, features, limits and price.
+    await plan.locator("summary", { hasText: "Rename" }).click();
+    await plan.getByLabel("New display name").fill(`Synthetic renamed ${run}`);
+    await plan.getByLabel("Why the name changes").fill("AT-UI-11 rename drill");
+    found.push(...(await axeViolations(billing, "plans rename (billing)")));
+    await plan.getByRole("button", { name: "Save the name" }).click();
+    const renamed = billing.locator("ul.cards > li > .panel", { hasText: `Synthetic renamed ${run}` });
+    await expect(renamed.getByRole("heading", { level: 3 })).toContainText(`ui-${run} v1`);
+    await expect(renamed.getByRole("listitem").filter({ hasText: "XTS 25.50 per month" })).toBeVisible();
     found.push(...(await axeViolations(billing, "plans (billing)")));
     for (const [name, heading] of [["Billing tasks", "Billing tasks"], ["Webhooks", "Billing webhook events"]] as const) {
       await billing.getByRole("tab", { name, exact: true }).click();

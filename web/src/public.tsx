@@ -226,7 +226,7 @@ function usePlans(): [PublicPlan[] | null, Failure | null, () => void] {
 
 function PlanCard({ plan, children }: { plan: PublicPlan; children?: ReactNode }) {
   const prices = plan.prices.filter((p) => p.displayApproved);
-  // Development fixtures are named "Growth (fixture)": the marker stays visible, set apart from the name.
+  // Development fixtures are named "SMEs (fixture)": the marker stays visible, set apart from the name.
   const marker = /\s*\(fixture\)$/i;
   const fixture = marker.test(plan.name);
   const name = plan.name.replace(marker, "");
