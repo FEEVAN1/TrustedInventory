@@ -70,6 +70,7 @@ public sealed class ReceivingTests(ApiFixture fx)
     [Fact]
     [Trait("Requirement", "STK-007")]
     [Trait("Requirement", "AT-STK-02")]
+    [Trait("Requirement", "API-002")]
     public async Task A_retry_never_posts_twice_even_after_the_idempotency_record_expires_or_when_concurrent()
     {
         var w = await WorldAsync("rcv-retry");

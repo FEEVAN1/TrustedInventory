@@ -1,6 +1,6 @@
 // Administration and audit (section 17 screen inventory, DEC-085): memberships, role grants and invitations; configuration versions;
 // the audit trail with chain verification; controlled exports; and failed jobs. Every change is server-authorised and audited.
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 import { request } from "./api";
 import { Act, Choice, Field, list, downloadThroughLink, PagedList, Pick, Screen, Tabs, usePaged, when } from "./kit";
 import { Empty, Loaded, useLoad } from "./ui";
@@ -140,17 +140,19 @@ function Invitations() {
 interface Settings { reservationExpiryHours: number; defaultMinRemainingShelfLifeDays: number; overReceiptTolerancePercent: number; approvalExpiryMinutes: number; idempotencyRetentionDays: number; telemetry: { readingIntervalSeconds: number; staleAfterSeconds: number; futureSkewSeconds: number } }
 interface Configuration { id: string; version: number; settings: Settings; effectiveFrom: string; reason: string; createdBy?: string; createdAt: string }
 
+// The settings a workspace can change; each applies to work created after the new version (DEC-116).
 const SETTING_LABELS: [keyof Omit<Settings, "telemetry">, string][] = [
   ["reservationExpiryHours", "Reservations expire after (hours)"],
-  ["defaultMinRemainingShelfLifeDays", "Minimum remaining shelf life to ship (days)"],
-  ["overReceiptTolerancePercent", "Over-receipt tolerance (%)"],
-  ["approvalExpiryMinutes", "Signed approvals expire after (minutes)"],
+  ["defaultMinRemainingShelfLifeDays", "Default minimum remaining shelf life to ship (days)"],
   ["idempotencyRetentionDays", "Keep command replay records (days)"],
 ];
-const TELEMETRY_LABELS: [keyof Settings["telemetry"], string][] = [
-  ["readingIntervalSeconds", "Expected reading interval (seconds)"],
-  ["staleAfterSeconds", "Device stale after (seconds)"],
-  ["futureSkewSeconds", "Accepted device clock skew (seconds)"],
+// Controls fixed in this release; shown so people know the rule, never edited (DEC-116).
+const FIXED_LABELS: [string, (s: Settings) => string][] = [
+  ["Over-receipt tolerance", (s) => `${s.overReceiptTolerancePercent}%`],
+  ["Signed approvals expire after", (s) => `${s.approvalExpiryMinutes} minutes`],
+  ["Expected device reading interval", (s) => `${s.telemetry.readingIntervalSeconds} seconds`],
+  ["Accepted device clock skew", (s) => `${s.telemetry.futureSkewSeconds} seconds`],
+  ["Device stale after", () => "set on each storage profile"],
 ];
 
 export function SettingsScreen() {
@@ -184,9 +186,12 @@ function EditSettings({ current, onDone }: { current: Configuration; onDone: () 
       <p>Version {current.version}, effective {when(current.effectiveFrom)}: {current.reason}</p>
       <div className="grid">
         {SETTING_LABELS.map(([k, text]) => <Field key={k} label={text} value={String(s[k])} onChange={(v) => setS({ ...s, [k]: Number(v) })} inputMode="numeric" />)}
-        {TELEMETRY_LABELS.map(([k, text]) => <Field key={k} label={text} value={String(s.telemetry[k])} onChange={(v) => setS({ ...s, telemetry: { ...s.telemetry, [k]: Number(v) } })} inputMode="numeric" />)}
         <Field label="Reason for the change" value={reason} onChange={setReason} />
       </div>
+      <h4>Fixed controls</h4>
+      <p className="muted">These protect stock and signatures and cannot be changed in this release.</p>
+      <dl className="facts">{FIXED_LABELS.map(([text, value]) => <Fragment key={text}><dt>{text}</dt><dd>{value(current.settings)}</dd></Fragment>)}</dl>
+      <p className="muted">A new version applies to reservations, order lines and replay records created after it; existing ones keep their values.</p>
       <Act label="Save as new version" disabled={!changed || !reason} run={() => request("/configuration/versions", { ifMatch: current.version, body: { settings: s, reason } })} onDone={onDone} okText="New version saved." />
     </div>
   );

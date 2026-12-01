@@ -115,6 +115,30 @@ public sealed class TelemetryTests(ApiFixture fx)
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-SUPPORT")]
+    [Trait("Requirement", "LFC-001")]
+    [Trait("Requirement", "TEL-003")]
+    public async Task During_a_security_suspension_people_are_refused_but_devices_still_report_and_excursions_still_hold_stock()
+    {
+        var w = await MedicalWorld.CreateAsync(fx, "tel-suspended");
+        var (device, token) = await DeviceAsync(w, w.ColdZone, "SENSOR-S");
+        var lot = await w.LotAsync(w.Medical, "L-S1", Today.AddDays(120));
+        var c01 = await w.BucketAsync(w.Medical, w.C01, 6, lot: lot);
+        await w.ExecAsync("""
+            UPDATE ti.tenant SET security_suspended_at = now(), security_suspension_reason = 'suspension test',
+                   security_suspended_by = 'user-platform-admin' WHERE id = @t
+            """, ("t", w.Tenant));
+
+        // People are refused (section 26 state matrix) ...
+        await (await w.Operator.GetAsync("/api/v1/excursions")).ExpectProblemAsync(HttpStatusCode.Forbidden, "TENANT_SECURITY_SUSPENDED");
+        // ... while the device keeps reporting under its service credential, and an abnormal reading still holds the stock (footnote 4).
+        Assert.Equal("Stored", (string?)(await (await Ingest(token, device, "s-1", 5.0m)).ExpectAsync(HttpStatusCode.OK))["processingStatus"]);
+        Assert.Equal("ExcursionOpened", (string?)(await (await Ingest(token, device, "s-2", 12.0m)).ExpectAsync(HttpStatusCode.OK))["processingStatus"]);
+        Assert.Equal("6|0|Hold", await w.StateAsync(await w.SiblingAsync(c01, "Hold")));
+        Assert.Equal(1L, await w.ScalarAsync<long>("SELECT count(*) FROM ti.excursion WHERE tenant_id = @t AND status = 'Open'", ("t", w.Tenant)));
+    }
+
+    [Fact]
     [Trait("Requirement", "AT-TEL-02")]
     [Trait("Requirement", "TEL-003")]
     public async Task Stale_telemetry_blocks_allocation_of_monitored_stock_until_the_device_reports()

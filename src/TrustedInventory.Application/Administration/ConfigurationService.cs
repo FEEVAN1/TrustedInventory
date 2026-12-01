@@ -44,14 +44,19 @@ public sealed class CreateConfigurationVersionValidator : AbstractValidator<Crea
             // DEC-023: zero over-receipt is a database rule in R1; a tolerance needs a decision (D08) first.
             RuleFor(x => x.Settings.OverReceiptTolerancePercent).NotNull().Equal(0)
                 .WithMessage("Over-receipt tolerance is fixed at 0 in this release.").OverridePropertyName("settings.overReceiptTolerancePercent");
-            RuleFor(x => x.Settings.ApprovalExpiryMinutes).NotNull().InclusiveBetween(1, 1440).OverridePropertyName("settings.approvalExpiryMinutes");
+            // DEC-116: controls the database fixes stay fixed; a tenant cannot loosen them.
+            RuleFor(x => x.Settings.ApprovalExpiryMinutes).NotNull().Equal(TenantSettings.Defaults.ApprovalExpiryMinutes)
+                .WithMessage("Signed approvals expire after 30 minutes in this release.").OverridePropertyName("settings.approvalExpiryMinutes");
             RuleFor(x => x.Settings.IdempotencyRetentionDays).NotNull().InclusiveBetween(7, 365).OverridePropertyName("settings.idempotencyRetentionDays");
             RuleFor(x => x.Settings.Telemetry).NotNull().OverridePropertyName("settings.telemetry");
             When(x => x.Settings.Telemetry is not null, () =>
             {
-                RuleFor(x => x.Settings.Telemetry!.ReadingIntervalSeconds).NotNull().InclusiveBetween(1, 3600).OverridePropertyName("settings.telemetry.readingIntervalSeconds");
-                RuleFor(x => x.Settings.Telemetry!.StaleAfterSeconds).NotNull().InclusiveBetween(60, 86400).OverridePropertyName("settings.telemetry.staleAfterSeconds");
-                RuleFor(x => x.Settings.Telemetry!.FutureSkewSeconds).NotNull().InclusiveBetween(0, 600).OverridePropertyName("settings.telemetry.futureSkewSeconds");
+                RuleFor(x => x.Settings.Telemetry!.ReadingIntervalSeconds).NotNull().Equal(TenantSettings.Defaults.Telemetry!.ReadingIntervalSeconds)
+                    .WithMessage("The expected reading interval is 60 seconds in this release.").OverridePropertyName("settings.telemetry.readingIntervalSeconds");
+                RuleFor(x => x.Settings.Telemetry!.StaleAfterSeconds).NotNull().Equal(TenantSettings.Defaults.Telemetry!.StaleAfterSeconds)
+                    .WithMessage("Each storage profile sets its own stale time; this value is fixed at 300 seconds.").OverridePropertyName("settings.telemetry.staleAfterSeconds");
+                RuleFor(x => x.Settings.Telemetry!.FutureSkewSeconds).NotNull().Equal(TenantSettings.Defaults.Telemetry!.FutureSkewSeconds)
+                    .WithMessage("Readings may be at most 60 seconds in the future in this release.").OverridePropertyName("settings.telemetry.futureSkewSeconds");
             });
         });
     }
@@ -126,6 +131,9 @@ public sealed class ConfigurationService(
 
     private static IQueryable<ConfigurationVersion> Stored(ITenantSession s) =>
         s.Db.Set<ConfigurationVersion>().Where(v => v.ScopeType == ConfigurationVersion.TenantScope && v.ScopeId == null);
+
+    /// <summary>The settings in force now, read inside the caller's transaction so a command applies them prospectively (DEC-116).</summary>
+    public static async Task<TenantSettings> CurrentSettingsAsync(ITenantSession s, CancellationToken ct) => (await CurrentAsync(s, ct)).Settings;
 
     private static async Task<TenantConfigurationDto> CurrentAsync(ITenantSession s, CancellationToken ct)
     {

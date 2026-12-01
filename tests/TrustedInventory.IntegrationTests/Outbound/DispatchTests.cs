@@ -127,6 +127,7 @@ public sealed class DispatchTests(ApiFixture fx)
     [Trait("Requirement", "AT-OUT-02")]
     [Trait("Requirement", "OUT-005")]
     [Trait("Requirement", "STK-001")]
+    [Trait("Requirement", "CFG-001")]
     public async Task A_hold_or_expiry_after_picking_blocks_dispatch_posts_nothing_and_opens_one_rework_task()
     {
         var w = await WorldAsync("dispatch-hold");

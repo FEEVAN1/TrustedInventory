@@ -2435,3 +2435,29 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   for the browser tests.
 - **Evidence:** `IdentityServerTests.Sign_in_routes_allow_120_requests_a_minute_per_address_by_default`: 120 requests pass and the
   121st is 429 `RATE_LIMITED`.
+
+## DEC-116 Tenant settings take effect; controls stay fixed (M6, CFG-001, STK-008, STK-007, IAM-003, TEL-002)
+- **Status:** Adopted (owner decision, 1 Dec 2026: "yes" to the recommendation after the requirement matrix check).
+- **Conflict:** the matrix check found that the workspace settings (`/configuration`, CFG-001) were versioned with actor and reason but
+  read by nothing: reservations always lasted 24 hours, order lines without a minimum shelf life used 0 days, replay records were kept
+  7 days, and the screen accepted approval expiry, device clock skew and stale times the services and database never used. A saved
+  setting that changes nothing is mocked success. Two of those settings are controls the database fixes (an approval expires exactly 30
+  minutes after its signature, migration 0013; a reading may be at most 60 seconds in the future, migration 0027); making them
+  per-tenant would let a tenant loosen them.
+- **Resolution:**
+  - **Applied prospectively**, read from the current version inside the command's transaction:
+    `reservationExpiryHours` sets `expires_at` of reservations made from then on (STK-008; existing reservations keep theirs);
+    `defaultMinRemainingShelfLifeDays` is copied onto order lines created from then on that name no minimum (an explicit 0 stays 0);
+    `idempotencyRetentionDays` sets how long replay records made from then on are kept (never under 7 days, STK-007).
+  - **Fixed, shown read-only:** `approvalExpiryMinutes` = 30 (IAM-003, DEC-056), `telemetry.futureSkewSeconds` = 60 (TEL-002),
+    `telemetry.readingIntervalSeconds` = 60 (informational) and `telemetry.staleAfterSeconds` = 300 (each storage profile sets its own
+    stale time, DEC-077). A new version naming any other value is refused with 422 `VALIDATION_FAILED`, as
+    `overReceiptTolerancePercent` = 0 already was (DEC-023). The fields stay in the contract so stored versions still read.
+  - **Not weakened:** no database constraint changes; changing a setting never alters an existing reservation, order line or
+    replay record.
+- **Evidence:** `ConfigurationTests.A_new_version_applies_to_reservations_order_lines_and_replay_records_made_afterwards_only` (24-hour
+  reservation made before a version setting 6 hours keeps 24, one made after gets 6; order lines get the new 45-day default only when
+  created after it and naming none; replay records 7 days before, 30 after) and
+  `Controls_the_database_fixes_cannot_be_changed_through_settings`; 312 unit and 353 integration tests pass (1 opt-in skipped). The
+  settings screen shows the three settings as fields and the fixed controls as read-only facts; browser runs of administration,
+  screens, accessibility, receive-to-dispatch, transfers and counts, returns and tasks pass at both widths.

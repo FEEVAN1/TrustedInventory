@@ -134,6 +134,7 @@ public sealed class PickingTests(ApiFixture fx)
     [Trait("Requirement", "OUT-004")]
     [Trait("Requirement", "OPS-001")]
     [Trait("Requirement", "STK-008")]
+    [Trait("Requirement", "CFG-001")]
     public async Task Blocked_stock_an_audit_failure_and_an_expired_reservation_refuse_picking()
     {
         var w = await WorldAsync("pick-blocked");

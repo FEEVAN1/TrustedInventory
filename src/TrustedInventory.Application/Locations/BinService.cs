@@ -6,6 +6,7 @@ using TrustedInventory.Application.Persistence;
 using TrustedInventory.Application.Security;
 using TrustedInventory.Domain.Catalog;
 using TrustedInventory.Domain.Locations;
+using TrustedInventory.Domain.Operations;
 using TrustedInventory.Domain.Security;
 
 namespace TrustedInventory.Application.Locations;
@@ -15,10 +16,15 @@ public sealed record BinDto(
     Guid WarehouseId, Guid ZoneId, string Code, BinKind Kind, int PickPriority,
     Quantity? Capacity, Guid? CapacityUomId, bool Active, bool CountLocked) : IVersioned
 {
-    // Count locks arrive with stock counts (M4); until then no bin can be locked.
-    public static BinDto From(Bin b) =>
+    /// <summary>The bin's own fields; <paramref name="countLocked"/> comes from the active stock-count locks (EXC-003).</summary>
+    public static BinDto From(Bin b, bool countLocked = false) =>
         new(b.Id, b.Version, b.CreatedAt, b.CreatedBy, b.UpdatedAt, b.WarehouseId, b.ZoneId, b.Code, b.Kind, b.PickPriority,
-            b.Capacity is { } cap ? Quantity.From(cap) : null, b.CapacityUomId, b.Active, CountLocked: false);
+            b.Capacity is { } cap ? Quantity.From(cap) : null, b.CapacityUomId, b.Active, countLocked);
+
+    /// <summary>The bins among <paramref name="binIds"/> that a stock count currently locks.</summary>
+    internal static async Task<HashSet<Guid>> CountLockedAsync(ITenantSession s, IReadOnlyCollection<Guid> binIds, CancellationToken ct) =>
+        binIds.Count == 0 ? [] : (await s.Db.Set<StockCountBin>().AsNoTracking()
+            .Where(x => x.LockActive && binIds.Contains(x.BinId)).Select(x => x.BinId).ToListAsync(ct)).ToHashSet();
 }
 
 public sealed record CreateBin(Guid ZoneId, string Code, BinKind Kind, int? PickPriority, Quantity? Capacity, Guid? CapacityUomId);
@@ -141,13 +147,13 @@ public sealed class BinService(
     public Task<BinDto> GetAsync(Guid id, CancellationToken ct)
     {
         callers.Caller.Require(Permissions.CatalogRead);
-        return uow.ReadAsync(async (s, c) => BinDto.From(await Load(s, id, c)), ct);
+        return uow.ReadAsync(async (s, c) => BinDto.From(await Load(s, id, c), (await BinDto.CountLockedAsync(s, [id], c)).Count > 0), ct);
     }
 
     public Task<Page<BinDto>> ListAsync(BinFilter filter, PageRequest page, CancellationToken ct)
     {
         callers.Caller.Require(Permissions.CatalogRead);
-        return uow.ReadAsync((s, c) =>
+        return uow.ReadAsync(async (s, c) =>
         {
             var query = s.Db.Set<Bin>().AsNoTracking();
             if (filter.WarehouseId is { } wid)
@@ -163,8 +169,10 @@ public sealed class BinService(
                 var term = filter.Search.Trim().ToLowerInvariant();
                 query = query.Where(b => b.Code.ToLower().Contains(term));
             }
-            return query.ToPageAsync(page,
-                $"bins|{filter.WarehouseId}|{filter.ZoneId}|{filter.Active}|{filter.Kind}|{filter.Search}", cursors, BinDto.From, c);
+            var bins = await query.ToPageAsync(page,
+                $"bins|{filter.WarehouseId}|{filter.ZoneId}|{filter.Active}|{filter.Kind}|{filter.Search}", cursors, b => BinDto.From(b), c);
+            var locked = await BinDto.CountLockedAsync(s, bins.Items.Select(b => b.Id).ToList(), c);
+            return bins with { Items = bins.Items.Select(b => locked.Contains(b.Id) ? b with { CountLocked = true } : b).ToList() };
         }, ct);
     }
 

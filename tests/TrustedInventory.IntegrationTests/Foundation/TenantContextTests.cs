@@ -65,6 +65,7 @@ public sealed class TenantContextTests(ApiFixture fx)
     [Fact]
     [Trait("Requirement", "STK-007")]
     [Trait("Requirement", "AT-STK-02")]
+    [Trait("Requirement", "API-002")]
     public async Task Idempotent_command_replays_once_and_rejects_a_different_payload()
     {
         var source = new AppDataSource(DependencyInjection.BuildDataSource(fx.AppConnection));
@@ -100,6 +101,7 @@ public sealed class TenantContextTests(ApiFixture fx)
 
     [Fact]
     [Trait("Requirement", "STK-007")]
+    [Trait("Requirement", "API-002")]
     public async Task Idempotency_keys_are_scoped_per_tenant_and_principal()
     {
         var source = new AppDataSource(DependencyInjection.BuildDataSource(fx.AppConnection));

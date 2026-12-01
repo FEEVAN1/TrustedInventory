@@ -15031,11 +15031,11 @@ components:
         quantity:
           $ref: "#/components/schemas/PositiveQuantity"
         minRemainingShelfLifeDays:
+          description: When omitted, the tenant setting defaultMinRemainingShelfLifeDays in force when the line is created (DEC-116).
           type: integer
           format: int32
           minimum: 0
           maximum: 3650
-          default: 0
       required:
         - productId
         - quantity
@@ -18620,7 +18620,11 @@ components:
       description: Stored tenant lifecycle (section 26, DEC-033).
     TenantSettings:
       type: object
-      description: Tenant defaults from sections 03, 09, 13 and 14 (D08).
+      description: >-
+        Tenant defaults from sections 03, 09, 13 and 14 (D08). Every change is a new version applied prospectively (DEC-116):
+        reservationExpiryHours, defaultMinRemainingShelfLifeDays and idempotencyRetentionDays apply to reservations, order lines and
+        replay records created afterwards. overReceiptTolerancePercent, approvalExpiryMinutes and the telemetry values are fixed
+        controls in this release; a version naming another value is refused with 422 VALIDATION_FAILED.
       properties:
         reservationExpiryHours:
           type: integer
@@ -18629,22 +18633,25 @@ components:
           maximum: 720
           default: 24
         defaultMinRemainingShelfLifeDays:
+          description: Copied onto new order lines that name no minimum remaining shelf life.
           type: integer
           format: int32
           minimum: 0
           maximum: 3650
           default: 0
         overReceiptTolerancePercent:
+          description: Fixed at 0 (DEC-023).
           type: integer
           format: int32
           minimum: 0
-          maximum: 100
+          maximum: 0
           default: 0
         approvalExpiryMinutes:
+          description: Fixed at 30 (IAM-003; the database enforces it).
           type: integer
           format: int32
-          minimum: 1
-          maximum: 1440
+          minimum: 30
+          maximum: 30
           default: 30
         idempotencyRetentionDays:
           type: integer
@@ -18656,22 +18663,25 @@ components:
           type: object
           properties:
             readingIntervalSeconds:
-              type: integer
-              format: int32
-              minimum: 1
-              maximum: 3600
-              default: 60
-            staleAfterSeconds:
+              description: Fixed at 60 (informational).
               type: integer
               format: int32
               minimum: 60
-              maximum: 86400
-              default: 300
-            futureSkewSeconds:
+              maximum: 60
+              default: 60
+            staleAfterSeconds:
+              description: Fixed at 300; each storage profile sets its own stale time (DEC-077).
               type: integer
               format: int32
-              minimum: 0
-              maximum: 600
+              minimum: 300
+              maximum: 300
+              default: 300
+            futureSkewSeconds:
+              description: Fixed at 60 (TEL-002; the database enforces it).
+              type: integer
+              format: int32
+              minimum: 60
+              maximum: 60
               default: 60
           required:
             - readingIntervalSeconds

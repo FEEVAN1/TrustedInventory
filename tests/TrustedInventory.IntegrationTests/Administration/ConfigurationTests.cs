@@ -1,4 +1,5 @@
 using System.Net;
+using TrustedInventory.IntegrationTests.Medical;
 using TrustedInventory.IntegrationTests.Organization;
 using TrustedInventory.IntegrationTests.Support;
 
@@ -7,15 +8,83 @@ namespace TrustedInventory.IntegrationTests.Administration;
 [Collection(ApiTestGroup.Name)]
 public sealed class ConfigurationTests(ApiFixture fx)
 {
-    private static object Settings(int reservationHours = 12, int overReceipt = 0) => new
+    private static object Settings(int reservationHours = 12, int overReceipt = 0, int minShelfLife = 30, int retentionDays = 7,
+        int approvalMinutes = 30, int intervalSeconds = 60, int staleSeconds = 300, int skewSeconds = 60) => new
     {
         reservationExpiryHours = reservationHours,
-        defaultMinRemainingShelfLifeDays = 30,
+        defaultMinRemainingShelfLifeDays = minShelfLife,
         overReceiptTolerancePercent = overReceipt,
-        approvalExpiryMinutes = 30,
-        idempotencyRetentionDays = 7,
-        telemetry = new { readingIntervalSeconds = 60, staleAfterSeconds = 300, futureSkewSeconds = 60 },
+        approvalExpiryMinutes = approvalMinutes,
+        idempotencyRetentionDays = retentionDays,
+        telemetry = new { readingIntervalSeconds = intervalSeconds, staleAfterSeconds = staleSeconds, futureSkewSeconds = skewSeconds },
     };
+
+    [Fact]
+    [Trait("Requirement", "CFG-001")]
+    [Trait("Requirement", "STK-008")]
+    [Trait("Requirement", "STK-007")]
+    public async Task A_new_version_applies_to_reservations_order_lines_and_replay_records_made_afterwards_only()
+    {
+        var w = await MedicalWorld.CreateAsync(fx, "config-applied");
+        await w.BucketAsync(w.General, w.A01, 100);
+        var before = await w.OrderAsync(w.General, "5");
+        var earlier = await (await w.AllocateAsync(before)).ExpectAsync(HttpStatusCode.OK);
+        var earlierRetention = await LatestReplayDaysAsync(w);
+
+        // Version 2: reservations for 6 hours, a 45-day default shelf life, replay records kept 30 days (DEC-116).
+        await (await w.Operator.PostJsonAsync("/api/v1/configuration/versions",
+                new { settings = Settings(reservationHours: 6, minShelfLife: 45, retentionDays: 30), reason = "Shorter holds, fresher stock" }, "\"1\""))
+            .ExpectAsync(HttpStatusCode.Created);
+
+        var after = await w.OrderAsync(w.General, "5");
+        var explicitZero = await w.OrderAsync(w.General, "5", minShelfLifeDays: 0);
+        var later = await (await w.AllocateAsync(after)).ExpectAsync(HttpStatusCode.OK);
+
+        Assert.Equal(24, Hours(earlier));                                // reserved before: 24 hours
+        Assert.Equal(6, Hours(later));                                   // reserved after: the new 6 hours
+        Assert.Equal(24, await w.ScalarAsync<int>("""
+            SELECT round(extract(epoch FROM r.expires_at - r.created_at) / 3600)::int FROM ti.reservation r
+            JOIN ti.outbound_order_line l ON l.id = r.order_line_id WHERE l.order_id = @o
+            """, ("o", Guid.Parse(before))));                            // and the change did not touch it
+        Assert.Equal(0, await MinShelfLifeAsync(w, before));             // created before: the old default
+        Assert.Equal(45, await MinShelfLifeAsync(w, after));             // created after, none named: the new default
+        Assert.Equal(0, await MinShelfLifeAsync(w, explicitZero));       // an explicit 0 stays 0
+        Assert.Equal(7, earlierRetention);                               // replay record made before: 7 days
+        Assert.Equal(30, await LatestReplayDaysAsync(w));                // made after: 30 days
+
+        static int Hours(System.Text.Json.Nodes.JsonNode result)
+        {
+            var expires = DateTimeOffset.Parse((string)result["allocations"]!.AsArray()[0]!["expiresAt"]!, System.Globalization.CultureInfo.InvariantCulture);
+            return (int)Math.Round((expires - DateTimeOffset.UtcNow).TotalHours);
+        }
+        static async Task<int> MinShelfLifeAsync(MedicalWorld w, string order) =>
+            (int)(await w.GetAsync($"/api/v1/orders/{order}"))["lines"]!.AsArray()[0]!["minRemainingShelfLifeDays"]!;
+        static Task<int> LatestReplayDaysAsync(MedicalWorld w) => w.ScalarAsync<int>(
+            "SELECT round(extract(epoch FROM expires_at - created_at) / 86400)::int FROM ti.idempotency_record WHERE tenant_id = @t ORDER BY created_at DESC LIMIT 1",
+            ("t", w.Tenant));
+    }
+
+    [Fact]
+    [Trait("Requirement", "CFG-001")]
+    [Trait("Requirement", "IAM-003")]
+    [Trait("Requirement", "TEL-002")]
+    public async Task Controls_the_database_fixes_cannot_be_changed_through_settings()
+    {
+        var tenant = await TenantProvisioning.ProvisionAsync(fx, "config-fixed");
+        var admin = fx.Client(tenant.Admin, tenant.TenantId);
+        foreach (var (settings, field) in new (object, string)[]
+                 {
+                     (Settings(approvalMinutes: 60), "settings.approvalExpiryMinutes"),
+                     (Settings(skewSeconds: 120), "settings.telemetry.futureSkewSeconds"),
+                     (Settings(staleSeconds: 600), "settings.telemetry.staleAfterSeconds"),
+                     (Settings(intervalSeconds: 30), "settings.telemetry.readingIntervalSeconds"),
+                 })
+        {
+            var problem = await (await admin.PostJsonAsync("/api/v1/configuration/versions", new { settings, reason = "try" }, "\"1\""))
+                .ExpectProblemAsync(HttpStatusCode.UnprocessableEntity, "VALIDATION_FAILED");
+            Assert.Contains(problem["errors"]!.AsArray(), e => (string?)e!["field"] == field);
+        }
+    }
 
     [Fact]
     [Trait("Requirement", "CFG-001")]
