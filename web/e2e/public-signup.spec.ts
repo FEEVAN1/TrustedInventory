@@ -31,10 +31,18 @@ test("a visitor reads the product and plans, signs in and starts a workspace tha
   const form = page.getByRole("form", { name: "Business details" });
   await expect(form).toBeVisible();
   found.push(...(await axeViolations(page, "signup form")));
+  // A disabled button always says what is missing; the address follows the business name until edited, and a bad address says why.
+  await expect(form.getByText("Still needed: a business name, a valid workspace address and acceptance of the terms.")).toBeVisible();
   await form.getByLabel("Business name").fill(`Synthetic Signup ${run}`);
+  await expect(form.getByLabel("Workspace address")).toHaveValue(`synthetic-signup-${run}`.toLowerCase());
+  await form.getByLabel("Workspace address").fill(`ui ${run}`);
+  await expect(form.getByText("Use only lowercase letters, digits and hyphens: no spaces, dots or other characters.")).toBeVisible();
+  await expect(form.getByLabel("Workspace address")).toHaveAttribute("aria-invalid", "true");
+  found.push(...(await axeViolations(page, "signup form with an invalid address")));
   await form.getByLabel("Workspace address").fill(`ui-${run}`);
   await expect(form.getByLabel("Billing country (ISO code)")).toHaveValue("NG");
   await expect(form.getByRole("button", { name: "Create the workspace" })).toBeDisabled(); // terms not accepted yet
+  await expect(form.getByText("Still needed: acceptance of the terms.")).toBeVisible();
   await form.getByLabel(/I accept the terms of service/).check();
   await form.getByRole("button", { name: "Create the workspace" }).click();
 

@@ -41,6 +41,11 @@ public sealed class CountTests(ApiFixture fx)
         await (await w.Manager.PostEmptyAsync($"/api/v1/counts/{rival}/start", "\"1\"")).ExpectProblemAsync(HttpStatusCode.Conflict, "COUNT_LOCKED");
         await (await PostAsync(w.Manager, "/api/v1/inventory/bin-transfers", Guid.NewGuid(), "", new { sourceBucketId = general, targetBinId = w.A03, quantity = "1" }))
             .ExpectProblemAsync(HttpStatusCode.Conflict, "COUNT_LOCKED");
+        // The bins say so (countLocked), in a read and in a list; a bin outside the count does not.
+        Assert.True((bool)(await (await w.Manager.GetAsync($"/api/v1/bins/{w.A01}")).ExpectAsync(HttpStatusCode.OK))["countLocked"]!);
+        var listed = (await (await w.Manager.GetAsync($"/api/v1/bins?warehouseId={w.Warehouse}&limit=200")).ExpectAsync(HttpStatusCode.OK))["items"]!.AsArray();
+        Assert.Equal(new[] { w.A01, w.A02 }.Order(StringComparer.Ordinal),
+            listed.Where(b => (bool)b!["countLocked"]!).Select(b => (string)b!["id"]!).Order(StringComparer.Ordinal));
 
         // Blind count: counters see no expected quantities until they submit.
         var blind = await (await w.Counter.GetAsync($"/api/v1/counts/{id}")).ExpectAsync(HttpStatusCode.OK);
@@ -84,6 +89,7 @@ public sealed class CountTests(ApiFixture fx)
         Assert.True(JsonNode.DeepEquals(posted, replay));
         await (await PostAsync(w.Manager, $"/api/v1/counts/{id}/post", Guid.NewGuid(), $"\"{posted["version"]}\"", new { }))
             .ExpectProblemAsync(HttpStatusCode.Conflict, "INVALID_STATE"); // variance posts once
+        Assert.False((bool)(await (await w.Manager.GetAsync($"/api/v1/bins/{w.A01}")).ExpectAsync(HttpStatusCode.OK))["countLocked"]!); // posting unlocks
         Assert.Equal("7|0", await QtyAsync(general));
         Assert.Equal("2|Available", await ScalarAsync<string>(
             "SELECT trim_scale(on_hand_qty)::text || '|' || quality_status::text FROM ti.stock_bucket WHERE bin_id = @b AND product_id = @p",

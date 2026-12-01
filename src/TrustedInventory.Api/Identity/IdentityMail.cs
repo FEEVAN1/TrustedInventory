@@ -157,14 +157,30 @@ public sealed class IdentityMailer(IServiceScopeFactory scopes, IIdentityMailTra
             {
                 email.Attempts++;
                 email.NextAttemptAt = now + TimeSpan.FromMinutes(Math.Min(60, Math.Pow(2, email.Attempts - 1)));
-                // The error type and SMTP status only: never the content, which holds a link.
-                email.LastError = e is SmtpException smtp ? $"SMTP {smtp.StatusCode}" : e.GetType().Name;
+                // The error type, SMTP status and underlying cause only (for example a failed name lookup): never the content, which
+                // holds a link.
+                email.LastError = Describe(e);
                 IdentityMailLog.SendFailed(log, email.Id, email.Kind, email.LastError);
             }
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return sent;
+    }
+
+    /// <summary>"SMTP GeneralFailure (SocketException TryAgain)": the status and the innermost cause, which SmtpClient hides.</summary>
+    public static string Describe(Exception e)
+    {
+        var head = e is SmtpException smtp ? $"SMTP {smtp.StatusCode}" : e.GetType().Name;
+        var inner = e.InnerException;
+        while (inner?.InnerException is not null)
+            inner = inner.InnerException;
+        return inner switch
+        {
+            null => head,
+            System.Net.Sockets.SocketException socket => $"{head} (SocketException {socket.SocketErrorCode})",
+            _ => $"{head} ({inner.GetType().Name})",
+        };
     }
 }
 

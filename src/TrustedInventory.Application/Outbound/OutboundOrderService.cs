@@ -255,6 +255,8 @@ public sealed class OutboundOrderService(
     {
         var ids = inputs.Select(i => i.ProductId).Distinct().ToList();
         var products = await s.Db.Set<Product>().AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        // A line naming no minimum takes the tenant default in force now (DEC-116); an explicit 0 stays 0.
+        var defaultMinShelfLife = (await ConfigurationService.CurrentSettingsAsync(s, ct)).DefaultMinRemainingShelfLifeDays ?? 0;
         var lines = new List<OutboundOrderLine>(inputs.Count);
         for (var i = 0; i < inputs.Count; i++)
         {
@@ -267,7 +269,7 @@ public sealed class OutboundOrderService(
                 throw AppException.Validation($"{f}.quantity", $"The quantity exceeds the product's precision of {product.BasePrecision} decimal places.");
             if (product.TrackingMode is TrackingMode.Serial or TrackingMode.LotAndSerial && decimal.Truncate(qty) != qty)
                 throw AppException.Validation($"{f}.quantity", "Serial-tracked products are ordered in whole units.");
-            lines.Add(OutboundOrderLine.Create(caller.TenantId, orderId, i + 1, product.Id, qty, input.MinRemainingShelfLifeDays ?? 0, caller.Subject, s.Now));
+            lines.Add(OutboundOrderLine.Create(caller.TenantId, orderId, i + 1, product.Id, qty, input.MinRemainingShelfLifeDays ?? defaultMinShelfLife, caller.Subject, s.Now));
         }
         return lines;
     }

@@ -25,6 +25,8 @@ public sealed class StockCommandAtomicityTests(ApiFixture fx)
     [MemberData(nameof(ReceiptWrites))]
     [Trait("Requirement", "ARC-003")]
     [Trait("Requirement", "STK-007")]
+    [Trait("Requirement", "API-003")]
+    [Trait("Requirement", "API-ERRORS")]
     public async Task A_fault_anywhere_in_a_receipt_rolls_back_every_write(string faultTable)
     {
         var w = await WorldAsync($"atom-r-{faultTable}");
@@ -36,6 +38,14 @@ public sealed class StockCommandAtomicityTests(ApiFixture fx)
         {
             var response = await PostAsync(w, "/api/v1/inventory/receive", key, body);
             Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+            // The database error stays in the server log: the body is the generic problem with a trace id, and names no SQL, table,
+            // schema or exception (API-ERRORS).
+            var text = await response.Content.ReadAsStringAsync();
+            var problem = JsonNode.Parse(text)!;
+            Assert.Equal(500, (int)problem["status"]!);
+            Assert.False(string.IsNullOrEmpty((string?)problem["traceId"]));
+            foreach (var leak in new[] { "injected fault", faultTable, "ti.", "Npgsql", "Postgres", "Exception", "SQL", " at " })
+                Assert.DoesNotContain(leak, text, StringComparison.OrdinalIgnoreCase);
         }
         Assert.Equal(before, await FootprintAsync(w)); // nothing of the command survived, not even the idempotency record
         await AssertNoFaultLeftAsync();

@@ -48,6 +48,9 @@ public interface IBillingCatalogStore
 
     /// <summary>Publishes a draft that has at least one price; same failures as <see cref="AddPriceAsync"/>.</summary>
     Task<CatalogPlanRow> PublishAsync(Guid planVersionId, int expectedRevision, CatalogChange change, CancellationToken ct);
+
+    /// <summary>Changes only the display name of a draft or published version (DEC-117); 404 if missing, 412 if the revision moved.</summary>
+    Task<CatalogPlanRow> RenameAsync(Guid planVersionId, int expectedRevision, string name, CatalogChange change, CancellationToken ct);
 }
 
 public sealed record CreatePlanVersionRequest(string PlanCode, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long?> Limits,
@@ -57,6 +60,8 @@ public sealed record CreatePriceVersionRequest(MoneyDto Amount, BillingInterval 
     string Reason);
 
 public sealed record PublishPlanVersionRequest(string Reason);
+
+public sealed record RenamePlanVersionRequest(string Name, string Reason);
 
 /// <summary>A plan version with its draft revision, which is the ETag for If-Match on price and publish calls.</summary>
 public sealed record PlanVersionView(PlanDto Plan, int Revision);
@@ -124,6 +129,18 @@ public sealed class CatalogService(IBillingCatalogStore store, ICursorCodec curs
         caller.RequireBilling();
         var reason = RequireReason(request.Reason);
         var row = await store.PublishAsync(planVersionId, ifMatch, Change(caller, reason), ct);
+        return new PlanVersionView(Dto(row, clock.GetUtcNow()), row.Revision);
+    }
+
+    /// <summary>A new display name for a plan version; nothing contracted changes (DEC-117, ENT-001).</summary>
+    public async Task<PlanVersionView> RenameAsync(PlatformCaller caller, Guid planVersionId, int ifMatch, RenamePlanVersionRequest request,
+        CancellationToken ct)
+    {
+        caller.RequireBilling();
+        var reason = RequireReason(request.Reason);
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 200)
+            throw AppException.Validation("name", "Give the plan a name of 1 to 200 characters.");
+        var row = await store.RenameAsync(planVersionId, ifMatch, request.Name.Trim(), Change(caller, reason), ct);
         return new PlanVersionView(Dto(row, clock.GetUtcNow()), row.Revision);
     }
 

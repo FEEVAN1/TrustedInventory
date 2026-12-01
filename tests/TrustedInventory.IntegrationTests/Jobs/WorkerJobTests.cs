@@ -104,6 +104,7 @@ public sealed class WorkerJobTests : IDisposable
 
     [Fact]
     [Trait("Requirement", "TEN-004")]
+    [Trait("Requirement", "AT-TEN-01")]
     public async Task A_job_in_one_tenant_context_cannot_see_or_change_another_tenants_rows()
     {
         var foreignEvent = Guid.NewGuid();

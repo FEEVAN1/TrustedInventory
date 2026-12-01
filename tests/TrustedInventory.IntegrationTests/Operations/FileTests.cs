@@ -25,6 +25,7 @@ public sealed class FileTests(ApiFixture fx)
     [Fact]
     [Trait("Requirement", "TEN-005")]
     [Trait("Requirement", "ENT-003")]
+    [Trait("Requirement", "AT-TEN-01")]
     public async Task Attachments_are_content_checked_scanned_counted_and_downloadable_only_by_their_caller_through_a_short_link()
     {
         var a = await TenantAsync("files-att-a");
@@ -65,6 +66,8 @@ public sealed class FileTests(ApiFixture fx)
     [Trait("Requirement", "AUD-004")]
     [Trait("Requirement", "NFR-EXPORTS")]
     [Trait("Requirement", "TEN-005")]
+    [Trait("Requirement", "API-003")]
+    [Trait("Requirement", "AT-TEN-01")]
     public async Task Exports_run_asynchronously_carry_filters_range_and_a_signed_manifest_and_download_through_a_reauthorised_link()
     {
         var a = await TenantAsync("files-exp-a");

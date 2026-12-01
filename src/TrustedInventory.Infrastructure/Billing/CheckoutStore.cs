@@ -40,7 +40,8 @@ public sealed class CheckoutStore(ControlDataSource control, IBillingProvider pr
         CheckoutPriceRow? price = null;
         await using (var cmd = new NpgsqlCommand("""
             SELECT pr.id, p.id, p.plan_code, p.published_at IS NOT NULL, p.is_public, pr.currency, pr.minor_unit_amount, pr.exponent,
-                   pr.billing_interval::text, pr.active_from, pr.active_to, pr.provider, pr.provider_price_ref
+                   pr.billing_interval::text, pr.active_from, pr.active_to, pr.provider, pr.provider_price_ref,
+                   NOT EXISTS (SELECT 1 FROM cp.plan_version n WHERE n.plan_code = p.plan_code AND n.published_at IS NOT NULL AND n.is_public AND n.version > p.version)
             FROM cp.price_version pr JOIN cp.plan_version p ON p.id = pr.plan_version_id WHERE pr.id = @id
             """, conn))
         {
@@ -50,7 +51,7 @@ public sealed class CheckoutStore(ControlDataSource control, IBillingProvider pr
                 price = new CheckoutPriceRow(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetBoolean(3), r.GetBoolean(4), r.GetString(5).Trim(),
                     r.GetInt64(6), r.GetInt16(7), Enum.Parse<BillingInterval>(r.GetString(8)), r.GetFieldValue<DateTimeOffset>(9),
                     r.IsDBNull(10) ? null : r.GetFieldValue<DateTimeOffset>(10), r.IsDBNull(11) ? null : r.GetString(11),
-                    r.IsDBNull(12) ? null : r.GetString(12));
+                    r.IsDBNull(12) ? null : r.GetString(12), r.GetBoolean(13));
         }
         return new CheckoutContext(state, contractedPlan, account, price);
     }

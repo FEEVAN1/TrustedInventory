@@ -282,7 +282,8 @@ internal sealed record StoredOutcome(byte[] Digest, int Status, JsonNode? Body);
 internal static class IdempotencyStore
 {
     public const string UniqueConstraint = "idempotency_record_tenant_id_principal_route_key_key";
-    private static readonly TimeSpan Retention = TimeSpan.FromDays(7);
+    /// <summary>The schema keeps every record at least seven days (STK-007); the tenant may keep them longer (DEC-116).</summary>
+    private const int MinimumRetentionDays = 7;
 
     public static async Task<StoredOutcome?> FindAsync(TenantUnitOfWork.Session s, IdempotencyRequest request, CancellationToken ct)
     {
@@ -308,6 +309,8 @@ internal static class IdempotencyStore
     public static async Task InsertAsync(TenantUnitOfWork.Session s, IdempotencyRequest request, byte[] digest,
         CommandOutcome outcome, CancellationToken ct)
     {
+        var days = Math.Max(MinimumRetentionDays,
+            (await Application.Administration.ConfigurationService.CurrentSettingsAsync(s, ct)).IdempotencyRetentionDays ?? MinimumRetentionDays);
         await using var cmd = new NpgsqlCommand("""
             INSERT INTO ti.idempotency_record (tenant_id, principal, route, key, payload_digest, response_status, response_body, created_at, expires_at)
             VALUES (@t, @p, @r, @k, @d, @s, @b, @now, @exp)
@@ -320,7 +323,7 @@ internal static class IdempotencyStore
         cmd.Parameters.AddWithValue("s", (short)outcome.Status);
         cmd.Parameters.Add(new NpgsqlParameter("b", NpgsqlDbType.Jsonb) { Value = outcome.Body?.ToJsonString() ?? "null" });
         cmd.Parameters.AddWithValue("now", s.Now);
-        cmd.Parameters.AddWithValue("exp", s.Now + Retention);
+        cmd.Parameters.AddWithValue("exp", s.Now + TimeSpan.FromDays(days));
         await cmd.ExecuteNonQueryAsync(ct);
     }
 

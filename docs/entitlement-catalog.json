@@ -21,7 +21,7 @@
     {
       "planCode": "starter",
       "version": 1,
-      "displayName": "Starter (fixture)",
+      "displayName": "Personal (fixture)",
       "public": true,
       "features": ["core_inventory"],
       "quotas": {
@@ -40,7 +40,7 @@
     {
       "planCode": "growth",
       "version": 1,
-      "displayName": "Growth (fixture)",
+      "displayName": "SMEs (fixture)",
       "public": true,
       "features": ["core_inventory", "service_api", "advanced_reporting"],
       "quotas": {
@@ -69,7 +69,7 @@
         "active_devices": 100,
         "attachment_bytes": 53687091200
       },
-      "notes": "Growth plus medical workflows and telemetry. Activating medical_storage also requires medical readiness (R1B gates, M5). attachment_bytes (50 GiB) is a test value.",
+      "notes": "SMEs plus medical workflows and telemetry. Activating medical_storage also requires medical readiness (R1B gates, M5). attachment_bytes (50 GiB) is a test value.",
       "prices": [
         { "priceKey": "enterprise-v1-month", "interval": "Month", "currency": "XTS", "minorUnitAmount": 20000, "exponent": 2 },
         { "priceKey": "enterprise-v1-year", "interval": "Year", "currency": "XTS", "minorUnitAmount": 200000, "exponent": 2 }

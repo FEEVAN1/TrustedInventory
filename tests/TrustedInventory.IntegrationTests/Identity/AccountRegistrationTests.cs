@@ -120,6 +120,19 @@ public sealed partial class AccountRegistrationTests(ApiFixture fx)
 
     [Fact]
     [Trait("Requirement", "IDN-002")]
+    [Trait("Requirement", "NFR-MONITOR")]
+    public void A_failed_send_records_the_underlying_cause_that_SmtpClient_hides()
+    {
+        // A name lookup that fails on the way to the relay: SmtpClient reports only GeneralFailure.
+        var dns = new System.Net.Mail.SmtpException("Failure sending mail.",
+            new System.Net.WebException("x", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.TryAgain)));
+        Assert.Equal("SMTP GeneralFailure (SocketException TryAgain)", IdentityMailer.Describe(dns));
+        Assert.Equal("SMTP MailboxUnavailable", IdentityMailer.Describe(new System.Net.Mail.SmtpException(System.Net.Mail.SmtpStatusCode.MailboxUnavailable)));
+        Assert.Equal("IOException (TimeoutException)", IdentityMailer.Describe(new IOException("x", new TimeoutException())));
+    }
+
+    [Fact]
+    [Trait("Requirement", "IDN-002")]
     [Trait("Requirement", "IDN-004")]
     public async Task Resending_the_confirmation_answers_alike_and_mails_only_an_unconfirmed_account()
     {

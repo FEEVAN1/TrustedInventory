@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using TrustedInventory.Application.Administration;
 using TrustedInventory.Application.Common;
 using TrustedInventory.Application.Errors;
 using TrustedInventory.Application.Inbound;
@@ -56,7 +57,9 @@ public sealed class AllocationService(
     ICursorCodec cursors,
     IValidator<DeallocateRequest> deallocateValidator)
 {
-    public static readonly TimeSpan ReservationLifetime = TimeSpan.FromHours(24);
+    /// <summary>How long a reservation made now lasts: the tenant's current setting (STK-008, default 24 hours; DEC-116).</summary>
+    public static async Task<TimeSpan> ReservationLifetimeAsync(ITenantSession s, CancellationToken ct) =>
+        TimeSpan.FromHours((await ConfigurationService.CurrentSettingsAsync(s, ct)).ReservationExpiryHours ?? 24);
 
     public Task<CommandOutcome> AllocateAsync(Guid idempotencyKey, Guid orderId, int? expectedVersion, bool allowPartial, bool forceFefo, CancellationToken ct)
     {
@@ -95,7 +98,7 @@ public sealed class AllocationService(
             // 3. Each line in order: lock its candidates in rotation order, revalidate, reserve.
             var allocations = new List<AllocationLine>();
             var shortages = new List<Shortage>();
-            var expiresAt = s.Now + ReservationLifetime;
+            var expiresAt = s.Now + await ReservationLifetimeAsync(s, c);
             foreach (var line in lines.OrderBy(l => l.LineNumber))
             {
                 var remaining = line.Unallocated;

@@ -219,8 +219,7 @@ public sealed class PlanChangeService(IPlanChangeStore store, ICheckoutStore che
         var context = await store.LoadAsync(tenantId, targetPriceVersionId, ct) ?? throw AppException.NotFound("Subscription");
         var now = clock.GetUtcNow();
         var price = context.Target;
-        if (price is null || context.TargetTerms is null || !price.PlanPublished
-            || !(price.PlanPublic || price.PlanVersionId == context.ContractedPlanVersionId)
+        if (price is null || context.TargetTerms is null || !price.OfferedTo(context.ContractedPlanVersionId)
             || !provider.Supports(price.Currency) || price.ActiveFrom > now || (price.ActiveTo is { } to && to <= now))
             throw AppException.NotFound("Price");
         switch (context.State)

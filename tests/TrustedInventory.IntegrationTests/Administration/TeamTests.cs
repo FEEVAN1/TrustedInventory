@@ -179,7 +179,8 @@ public sealed class TeamTests(ApiFixture fx)
         var team = await NewTeamAsync(seatLimit: 10);
         var admin = As(team.Admin, team.TenantId);
         var owner = As(team.Owner, team.TenantId);
-        var target = await (await admin.PostJsonAsync("/api/v1/memberships", new { userSubject = Unique("user-target") })).ExpectAsync(HttpStatusCode.Created);
+        var targetSubject = Unique("user-target");
+        var target = await (await admin.PostJsonAsync("/api/v1/memberships", new { userSubject = targetSubject })).ExpectAsync(HttpStatusCode.Created);
 
         await (await admin.PostJsonAsync($"/api/v1/memberships/{target["id"]}/role-grants", new { role = "TenantOwner", reason = "try" }))
             .ExpectProblemAsync(HttpStatusCode.Conflict, "INVALID_STATE");
@@ -188,6 +189,19 @@ public sealed class TeamTests(ApiFixture fx)
         var billing = await (await owner.PostJsonAsync($"/api/v1/memberships/{target["id"]}/role-grants",
             new { role = "BillingAdministrator", reason = "billing delegation" })).ExpectAsync(HttpStatusCode.Created);
         await (await admin.PostJsonAsync($"/api/v1/role-grants/{billing["id"]}/revoke", new { reason = "try" }, "\"1\""))
+            .ExpectProblemAsync(HttpStatusCode.Forbidden, "FORBIDDEN");
+
+        // A BillingAdministrator manages billing but can never cancel the subscription, close the workspace or move its ownership (SOD-6),
+        // even with a fresh re-authentication.
+        var billingAdmin = As(targetSubject, team.TenantId);
+        await (await billingAdmin.GetAsync("/api/v1/saas/subscription")).ExpectAsync(HttpStatusCode.OK);
+        await (await billingAdmin.PostJsonAsync("/api/v1/saas/subscription/cancel", new { reason = "try" }, "\"1\""))
+            .ExpectProblemAsync(HttpStatusCode.Forbidden, "FORBIDDEN");
+        await (await billingAdmin.PostJsonAsync("/api/v1/saas/closure",
+                new { reason = "try", requestedDeletion = false, confirmation = "no", reauthToken = TestTokens.Issue(targetSubject) }))
+            .ExpectProblemAsync(HttpStatusCode.Forbidden, "FORBIDDEN");
+        await (await billingAdmin.PostJsonAsync("/api/v1/saas/ownership-transfers",
+                new { toMembershipId = target["id"]!.ToString(), reason = "try", reauthToken = TestTokens.Issue(targetSubject) }))
             .ExpectProblemAsync(HttpStatusCode.Forbidden, "FORBIDDEN");
 
         // Invitations follow the same rules.

@@ -197,6 +197,7 @@ public static class OperationPolicies
         ["rejectCount"] = new("routine-write", "core_inventory", null),
         ["releaseQuality"] = new("routine-write", "medical_storage", null),
         ["removeSampleData"] = new("routine-write", "core_inventory", null),
+        ["renamePlanVersion"] = new("platform", null, null),
         ["requestClosure"] = new("ownership", null, null),
         ["requestComplimentaryAccess"] = new("platform", null, null),
         ["requestPasswordReset"] = new("none", null, null),

@@ -288,7 +288,8 @@ public sealed class PickingService(
             else
             {
                 var rest = own.Qty - quantity;
-                DomainGuard.Run(() => own.ReturnToActive(target, quantity, s.Now + AllocationService.ReservationLifetime, s.Now));
+                var expiresAt = s.Now + await AllocationService.ReservationLifetimeAsync(s, c);
+                DomainGuard.Run(() => own.ReturnToActive(target, quantity, expiresAt, s.Now));
                 if (rest > 0)
                     s.Db.Add(Reservation.CreatePicked(caller.TenantId, own.OrderLineId, own.ProductId, staged.Id, rest, own.Id, caller.Subject, s.Now));
             }
