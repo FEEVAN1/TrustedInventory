@@ -7,6 +7,7 @@
   --bg-deep: #dceefc;
   --panel: #ffffff;
   --line: #c9dff2;
+  --plan-divider: #9fc0df;
   --accent: #0a5fa8;
   --accent-strong: #074a85;
   --accent-soft: #dceefc;
@@ -131,6 +132,9 @@ th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid #e1
 th { background: var(--accent-tint); color: var(--accent-strong); font-size: 0.85rem; font-weight: 700; }
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover td { background: #f7fbff; }
+/* A row's details opened under it (platform workspaces): no hover tint, the panel sits inside the table. */
+tbody tr.detail-row > td, tbody tr.detail-row:hover > td { background: var(--accent-tint); padding: 0.25rem 0.75rem 0.75rem; }
+tr.detail-row .panel { margin: 0.25rem 0 0; }
 
 @media (max-width: 600px) {
   header nav { width: 100%; }
@@ -140,6 +144,8 @@ tbody tr:hover td { background: #f7fbff; }
   tr { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 0.6rem; padding: 0.35rem; box-shadow: var(--shadow); }
   td { border: none; padding: 0.35rem 0.5rem; }
   tbody tr:hover td { background: transparent; }
+  tr.detail-row { margin-top: -0.4rem; padding: 0; border: 0; box-shadow: none; background: transparent; }
+  tbody tr.detail-row > td, tbody tr.detail-row:hover > td { padding: 0; background: transparent; }
   main { padding: 1rem 0.85rem 2rem; }
   header { gap: 0.5rem; padding: 0.5rem 0.75rem; }
   header > button { padding: 0 0.7rem; font-size: 0.92rem; }
@@ -284,16 +290,24 @@ div.cards.plan-grid { display: flex; flex-wrap: wrap; justify-content: center; a
 .chip { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
 .chip.trial { background: #e3f4e8; color: #17602e; border: 1px solid #b8e0c4; }
 .chip.quiet { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 600; text-transform: lowercase; }
-.plan-price { padding: 1.1rem 0 0.9rem; border-bottom: 1px dashed var(--line); text-align: center; }
+.plan-price { padding: 0.75rem 0 0; text-align: center; }
 .plan-price p { margin: 0; }
-.plan-price .muted { font-size: 1.1rem; font-weight: 600; }
-.plan-price .price { font-size: 1.1rem; }
-.plan-price .price .badge { font-size: 1.4rem; padding: 0.2rem 0.8rem; }
-.plan-price .fine { margin-top: 0.35rem; font-size: 0.85rem; color: var(--muted); }
+.plan-price .muted { font-size: 0.95rem; font-weight: 600; }
+/* Prices as rows like the limits: the interval on the left, the amount on the right, a divider between month and year. */
+.plan-price .price-rows { margin: 0; text-align: left; border-top: 1px solid var(--plan-divider); border-bottom: 1px solid var(--plan-divider); }
+.plan-price .price-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.45rem 0; }
+.plan-price .price-rows > div + div { border-top: 1px solid var(--plan-divider); }
+.plan-price .price-rows dt { color: var(--muted); font-size: 0.95rem; }
+.plan-price .price-rows dd { margin: 0; font-weight: 700; font-size: 0.95rem; color: var(--fg); }
+.plan-price .fine { margin-top: 0.3rem; font-size: 0.8rem; color: var(--muted); }
 .plan-sub { margin-top: 1.1rem !important; margin-bottom: 0.25rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .panel.plan ul.ticks { margin-top: 0.25rem; }
+/* Each included item on its own line with a divider, like the limits below it. */
+.panel.plan ul.ticks li { padding: 0.45rem 0 0.45rem 1.6rem; border-bottom: 1px solid var(--plan-divider); }
+.panel.plan ul.ticks li:last-child { border-bottom: none; }
+.panel.plan ul.ticks li::before { top: 0.8rem; }
 .plan-limits { margin-top: 0.35rem; margin-bottom: 1.5rem; }
-.plan-limits > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-bottom: 1px solid #e6f0f9; }
+.plan-limits > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-bottom: 1px solid var(--plan-divider); }
 .plan-limits > div:last-child { border-bottom: none; }
 .plan-limits dt { color: var(--muted); }
 .plan-limits dd { margin: 0; font-weight: 700; text-align: right; }
@@ -307,8 +321,10 @@ div.cards.plan-grid { display: flex; flex-wrap: wrap; justify-content: center; a
 }
 .another { margin-top: 1.25rem; }
 
-.site-footer { border-top: 1px solid var(--line); background: var(--accent-tint); padding: 1.5rem max(1rem, calc((100% - 1200px) / 2 + 1rem)); margin-top: 2rem; }
+.site-footer { border-top: 1px solid var(--line); background: var(--accent-tint); padding: 1.5rem max(1rem, calc((100% - 1200px) / 2 + 1rem)); margin-top: 2rem;
+  display: flex; flex-direction: column; align-items: center; text-align: center; }
 .site-footer p { margin: 0.5rem 0 0; font-size: 0.9rem; }
+.site-footer .copyright { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); color: var(--fg); font-size: 0.85rem; }
 
 main.signin { display: grid; place-items: center; min-height: 80vh; padding-top: 2rem; text-align: center; }
 .signin-card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 2rem 1.75rem; max-width: 26rem; box-shadow: var(--shadow-lift);

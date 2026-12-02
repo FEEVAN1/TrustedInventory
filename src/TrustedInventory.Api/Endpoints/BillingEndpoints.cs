@@ -152,6 +152,14 @@ public static class BillingEndpoints
                 return Results.Ok(renamed.Plan);
             })
             .WithName("renamePlanVersion").RequirePermission(Permissions.PlatformBillingManage);
+        billing.MapPost("/{id:guid}/reprice", async (HttpContext http, CatalogService svc, Guid id, RepricePlanVersionRequest body,
+                CancellationToken ct) =>
+            {
+                var repriced = await svc.RepriceAsync(PlatformEndpoints.Caller(http), id, Conventions.IfMatch(http), body, ct);
+                Conventions.SetETag(http, repriced.Revision);
+                return Results.Created($"/platform/v1/plan-versions/{repriced.Plan.Id}", repriced.Plan);
+            })
+            .WithName("repricePlanVersion").RequirePermission(Permissions.PlatformBillingManage);
 
         // Billing consoles (DEC-066): PlatformBilling only.
         var console = app.MapGroup("/platform/v1/billing")

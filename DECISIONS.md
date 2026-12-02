@@ -2509,3 +2509,18 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
     `quality.release`), which a different administrator still grants through QaOfficer (SOD-3), so medical QA stays independent. The
     bundle moves with an ownership transfer and applies at once to existing owners. Every approval still needs a signer other than
     its requester (SOD-1); medical adjustments still need quality as well as inventory signing (SOD-2).
+
+## DEC-120 Change a published plan's prices in one step; subscribers keep their price (S2, ENT-001, BIL-001, D09)
+- **Status:** Adopted (owner request, 2 Dec 2026: "There should be a provision for the admin to set or update prices (monthly or
+  annual) for each plan"; existing subscribers keep their price).
+- **Conflict:** a published plan version and its prices are frozen (ENT-001), so changing a price meant drafting a new version by hand,
+  copying its name, features, limits and trial, adding prices and publishing: several steps that could be left half done, and a
+  price left out by mistake (for example the yearly one) silently disappeared.
+- **Resolution:** `repricePlanVersion` (`POST /platform/v1/plan-versions/{id}/reprice`, `platform.billing.manage`, If-Match revision,
+  a reason) takes the current published version of a plan (DEC-118) and new prices for one or both intervals, and in one transaction
+  creates the next version with the same name, features, limits, trial and visibility, gives it the new prices plus the source's
+  active prices for any interval not named, and publishes it (NGN prices approved for display as at publication, DEC-067). Catalog
+  events record the creation, each price and the publication with the version it reprices. The source stays as it is: workspaces
+  subscribed to it keep their contracted price until they change plan; new signups, checkouts and plan changes get the new version
+  (DEC-118). A draft or superseded source is refused (409 `INVALID_STATE`). Existing subscriptions are never moved to a new price.
+- **Evidence:** `CatalogTests.Changing_a_published_plans_prices_publishes_the_next_version_and_leaves_the_old_one_to_its_subscribers`.

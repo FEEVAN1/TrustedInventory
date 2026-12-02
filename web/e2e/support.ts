@@ -204,6 +204,13 @@ export async function signInAs(page: Page, user: string): Promise<void> {
   await page.getByTestId("workspace-Synthetic Tenant A").click();
 }
 
+/** Opens a platform console area from its sidebar; on a handheld the sidebar is a drawer behind the Menu button. */
+export async function platformSection(page: Page, name: string): Promise<void> {
+  const link = page.locator("#platform-menu").getByRole("link", { name, exact: true });
+  if (!(await link.isVisible())) await page.getByRole("button", { name: "Menu" }).click();
+  await link.click();
+}
+
 /** Completes the sign-in page (password, then a one-time code) after `start` sends the browser there (DEC-114). */
 export async function login(page: Page, user: string, start: () => Promise<void>): Promise<void> {
   await start();

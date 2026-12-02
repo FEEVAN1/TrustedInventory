@@ -13,14 +13,19 @@ test("a visitor reads the product and plans, signs in and starts a workspace tha
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Stock you can account for" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Medical goods" })).toBeVisible();
+  // Every public page ends with the company footer.
+  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solution Ltd All Rights Reserved!");
   found.push(...(await axeViolations(page, "product page")));
   await page.getByRole("link", { name: "Plans", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Plans" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solution Ltd All Rights Reserved!");
   const plans = page.locator("div.cards > .panel");
   await expect(plans.first()).toBeVisible();
-  // No price is approved for display in development (D09): none is shown.
-  await expect(plans.getByText("Pricing is not published yet.").first()).toBeVisible();
-  await expect(plans.locator(".badge")).toHaveCount(0);
+  // Each card ends with its button, then its price (or that none is published yet), small, at the foot of the card.
+  await expect(plans.first().locator(".plan-price")).toContainText(/Per (month|year)|Pricing is not published yet\./);
+  const afterButton = await plans.evaluateAll((cards) => cards.every((c) => c.lastElementChild?.classList.contains("plan-price")
+    && c.lastElementChild.previousElementSibling?.matches("a.button")));
+  expect(afterButton, "price follows the Start button on every card").toBe(true);
   found.push(...(await axeViolations(page, "plans")));
 
   // Signup: sign in first, then return to the signup page.

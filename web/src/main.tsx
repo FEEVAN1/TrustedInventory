@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState, type JSX } from "react";
+import { StrictMode, useEffect, useState, type JSX } from "react";
 import { createRoot } from "react-dom/client";
 import { completeSignIn, currentSession, signOut } from "./auth";
 import { BusyOverlay } from "./loader";
@@ -14,6 +14,7 @@ import { Landing, PublicPlans } from "./public";
 import { AccountHome, ForgotPassword, Login, MyAccount, Register, ResetPassword, VerifyEmail } from "./identity";
 import { Brand } from "./brand";
 import { Loaded, ScreenBoundary, useLoad } from "./ui";
+import { MenuButton, readStored, SidebarLayout, store, useSidebar } from "./sidebar";
 import "./styles.css";
 
 // Screen inventory (section 17 and section 29, DEC-082, DEC-085). Each route names the permission its list needs; the menu shows only
@@ -72,27 +73,8 @@ function useOnline(): boolean {
   return online;
 }
 
-// Per-viewer conveniences only (which groups are folded, whether the sidebar is shown); losing them just shows the full menu.
+// Which menu groups are folded: a per-viewer convenience (web/src/sidebar.tsx).
 const FOLDED = "ti.menu.folded";
-const SIDEBAR = "ti.menu.sidebar";
-function readStored<T>(key: string, fallback: T): T {
-  try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw) as T; } catch { return fallback; }
-}
-function store(key: string, value: unknown): void {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* a convenience only */ }
-}
-
-const NARROW = "(max-width: 760px)";
-function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
-  useEffect(() => {
-    const list = window.matchMedia(NARROW);
-    const on = () => setNarrow(list.matches);
-    list.addEventListener("change", on);
-    return () => list.removeEventListener("change", on);
-  }, []);
-  return narrow;
-}
 
 /** The sidebar menu: one foldable group per area, listing only the screens this member may open. */
 function Menu({ membership, hash, onNavigate }: { membership: MyMembership; hash: string; onNavigate: () => void }) {
@@ -134,30 +116,7 @@ function Menu({ membership, hash, onNavigate }: { membership: MyMembership; hash
 /** The signed-in workspace: its membership (permissions, access mode) comes from /me, re-read when the workspace changes. */
 function Shell({ tenant, hash, online, onSwitch }: { tenant: string; hash: string; online: boolean; onSwitch: () => void }) {
   const [me, reload] = useLoad(() => request<{ memberships: MyMembership[] }>("/me", { tenant: false }), [tenant]);
-  const narrow = useNarrow();
-  // Wide screens: a sidebar that can be hidden (remembered). Handhelds: a drawer over the page, closed until the Menu button opens it.
-  const [sidebar, setSidebar] = useState(() => readStored(SIDEBAR, true));
-  const [drawer, setDrawer] = useState(false);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const expanded = narrow ? drawer : sidebar;
-  const toggle = () => {
-    if (narrow) setDrawer(!drawer);
-    else setSidebar((v) => { store(SIDEBAR, !v); return !v; });
-  };
-  useEffect(() => { if (!narrow) setDrawer(false); }, [narrow]);
-  useEffect(() => {
-    if (!(narrow && drawer)) return;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setDrawer(false);
-      toggleRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [narrow, drawer]);
-  const closeDrawer = () => { setDrawer(false); toggleRef.current?.focus(); };
+  const sidebar = useSidebar();
   const route = routes[hash.split("?")[0] ?? "#/"];
   return (
     <Loaded load={me} what="your workspace" onRetry={reload}>
@@ -170,11 +129,7 @@ function Shell({ tenant, hash, online, onSwitch }: { tenant: string; hash: strin
         return (
           <>
             <header>
-              <button ref={toggleRef} type="button" className="secondary menu-toggle" aria-expanded={expanded} aria-controls="main-menu" onClick={toggle}
-                title={expanded ? "Hide the menu" : "Show the menu"}>
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
-                Menu
-              </button>
+              <MenuButton sidebar={sidebar} controls="main-menu" />
               <Brand href="#/" />
               <span className="badge workspace-name">{membership.tenantName}</span>
               <span className="spacer" />
@@ -183,14 +138,9 @@ function Shell({ tenant, hash, online, onSwitch }: { tenant: string; hash: strin
             </header>
             {!online && <div role="alert" className="alert offline">You are offline. Changes cannot be sent until the connection returns.</div>}
             <RestrictionBanner membership={membership} />
-            <div className={`workspace-layout${!narrow && !sidebar ? " sidebar-hidden" : ""}${narrow && drawer ? " drawer-open" : ""}`}>
-              <div className="sidebar">
-                {narrow && <button ref={closeRef} type="button" className="secondary sidebar-close" onClick={closeDrawer}>Close</button>}
-                <Menu membership={membership} hash={hash.split("?")[0] ?? "#/"} onNavigate={() => setDrawer(false)} />
-              </div>
-              {narrow && drawer && <div className="sidebar-backdrop" aria-hidden="true" onClick={closeDrawer} />}
+            <SidebarLayout sidebar={sidebar} menu={<Menu membership={membership} hash={hash.split("?")[0] ?? "#/"} onNavigate={sidebar.navigated} />}>
               <main><ScreenBoundary key={hash.split("?")[0]}><Screen membership={membership} /></ScreenBoundary></main>
-            </div>
+            </SidebarLayout>
           </>
         );
       }}

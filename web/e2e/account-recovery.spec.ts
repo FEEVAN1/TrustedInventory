@@ -4,7 +4,7 @@
 // lost both phone and codes, who then sets up a new one. Every account is a new synthetic one (example.invalid); mail goes to the
 // labelled simulator only.
 import { expect, test, type Page } from "@playwright/test";
-import { asOtherUser, axeViolations, base32, codeFor, login, mailArrived, mailLink, newAccount, passwordAndCode, reauthenticate } from "./support";
+import { asOtherUser, axeViolations, base32, codeFor, login, mailArrived, mailLink, newAccount, passwordAndCode, platformSection, reauthenticate } from "./support";
 
 /** From the product page to the sign-in page. */
 const openSignIn = (page: Page) => page.getByRole("banner").getByRole("button", { name: "Sign in" }).click();
@@ -116,7 +116,7 @@ test("a platform administrator resets a lost authenticator, and the person sets 
   await page.goto("/platform");
   await login(page, "platform-admin", () => page.getByRole("button", { name: "Sign in" }).click());
   await expect(page).toHaveURL(/\/platform$/);
-  await page.getByRole("tab", { name: "Users", exact: true }).click();
+  await platformSection(page, "Users");
   await page.getByLabel("Username or email contains").fill(person.username);
   await page.getByRole("search").getByRole("button", { name: "Search" }).click();
   const card = page.getByTestId(`user-${person.username}`);
