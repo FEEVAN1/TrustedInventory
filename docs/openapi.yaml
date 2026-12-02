@@ -10784,6 +10784,70 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /platform/v1/plan-versions/{id}/reprice:
+    servers:
+      - url: /
+        description: Platform console routes are served at /platform/v1, outside /api/v1 (DEC-037).
+    post:
+      operationId: repricePlanVersion
+      tags:
+        - PlatformBilling
+      summary: Change a published plan's prices
+      description: >-
+        Publishes the next version of a plan with new prices in one step (DEC-120). The id names the plan's current published version
+        (DEC-118); the new version copies its name, features, limits, trial and visibility, takes the given prices and keeps the
+        source's active price for any interval not given. Workspaces subscribed to the source keep their contracted price (ENT-001);
+        new signups, checkouts and plan changes get the new version. A draft or superseded source is refused with 409 INVALID_STATE.
+      x-permission: platform.billing.manage
+      x-access: platform
+      x-requirements:
+        - ENT-001
+        - BIL-001
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepricePlanVersionRequest"
+      responses:
+        "201":
+          description: Created and published; Location names the new version.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /platform/v1/plan-versions/{id}/rename:
     servers:
       - url: /
@@ -13847,6 +13911,37 @@ components:
           $ref: "#/components/schemas/Reason"
       required:
         - name
+        - reason
+      additionalProperties: false
+    RepriceItem:
+      type: object
+      properties:
+        amount:
+          $ref: "#/components/schemas/Money"
+        interval:
+          $ref: "#/components/schemas/BillingInterval"
+        providerPriceRef:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - amount
+        - interval
+      additionalProperties: false
+    RepricePlanVersionRequest:
+      type: object
+      properties:
+        prices:
+          type: array
+          description: One price per interval (Month, Year); an interval left out keeps the source's active price.
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/RepriceItem"
+        reason:
+          $ref: "#/components/schemas/Reason"
+      required:
+        - prices
         - reason
       additionalProperties: false
     ReturnPath:

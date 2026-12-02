@@ -4,16 +4,17 @@
 // a separate person, is refused workspaces, drafts a plan version and adds a test-currency price that customers never see, and reads
 // billing tasks and webhook events. Every page passes the WCAG A and AA rules. The workspace acted on is one AT-UI-10 created.
 import { expect, test, type Page } from "@playwright/test";
-import { asOtherUser, axeViolations, login } from "./support";
+import { asOtherUser, axeViolations, login, platformSection } from "./support";
 
 async function openConsole(page: Page, user: string): Promise<void> {
   await page.goto("/platform");
+  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solution Ltd All Rights Reserved!");
   await login(page, user, () => page.getByRole("button", { name: "Sign in" }).click());
   await expect(page).toHaveURL(/\/platform$/);
   await expect(page.getByText("TrustedInventory platform")).toBeVisible();
 }
 
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true }).click();
+const tab = (page: Page, name: string) => platformSection(page, name);
 
 test("operations and billing staff use their consoles and are refused each other's areas", async ({ page, browser }, info) => {
   test.setTimeout(420_000);
@@ -31,8 +32,11 @@ test("operations and billing staff use their consoles and are refused each other
   await tab(page, "Tenants");
   await page.getByLabel("Search name or address").fill("Synthetic Signup");
   const row = page.getByRole("row", { name: /Synthetic Signup/ }).first();
-  await row.getByRole("button", { name: "Open" }).click();
-  const detail = page.locator(".panel", { has: page.getByRole("heading", { level: 3 }) }).last();
+  await row.getByRole("button", { name: "Manage" }).click();
+  // The details open directly under the workspace's row.
+  await expect(row.getByRole("button", { name: "Close" })).toHaveAttribute("aria-expanded", "true");
+  const detail = page.locator("tr.detail-row .panel");
+  await expect(detail).toHaveCount(1);
   await expect(detail.getByText("Every change needs a reason")).toBeVisible();
   found.push(...(await axeViolations(page, "workspace detail")));
   await expect(detail.getByRole("button", { name: "Suspend for security" })).toBeDisabled();
@@ -64,9 +68,10 @@ test("operations and billing staff use their consoles and are refused each other
 
   // The billing operator: no workspaces; a draft plan version with a test-currency price that is never shown to customers.
   await asOtherUser(browser, info, "billing-operator", async (billing) => {
-    await billing.getByRole("tab", { name: "Tenants", exact: true }).click();
+    await tab(billing, "Tenants");
     await expect(billing.getByTestId("failure")).toContainText("FORBIDDEN");
-    await billing.getByRole("tab", { name: "Plans", exact: true }).click();
+    await tab(billing, "Plans");
+    await expect(billing).toHaveURL(/platform#plans$/);
     await billing.getByText("Draft a plan version").click();
     const draft = billing.locator("details", { has: billing.getByRole("button", { name: "Create draft" }) });
     await draft.getByLabel("Plan code").fill(`ui-${run}`);
@@ -89,9 +94,23 @@ test("operations and billing staff use their consoles and are refused each other
     const renamed = billing.locator("ul.cards > li > .panel", { hasText: `Synthetic renamed ${run}` });
     await expect(renamed.getByRole("heading", { level: 3 })).toContainText(`ui-${run} v1`);
     await expect(renamed.getByRole("listitem").filter({ hasText: "XTS 25.50 per month" })).toBeVisible();
+    // A draft has no Change prices; the current published Enterprise plan offers it (DEC-120). Filled in and checked, not submitted,
+    // so the shared catalog keeps its prices (the API test publishes a repricing).
+    await expect(renamed.locator("summary", { hasText: "Change prices" })).toHaveCount(0);
+    const enterprise = billing.locator("ul.cards > li > .panel").filter({ has: billing.locator("summary", { hasText: "Change prices" }) })
+      .filter({ hasText: "enterprise v" }).first();
+    await enterprise.locator("summary", { hasText: "Change prices" }).click();
+    const publishPrices = enterprise.getByRole("button", { name: "Publish new prices" });
+    await expect(publishPrices).toBeDisabled();
+    await enterprise.getByLabel("New monthly price (e.g. 25000.00)").fill("12x");
+    await enterprise.getByLabel("Why the prices change").fill("AT-UI-11 reprice drill");
+    await expect(publishPrices).toBeDisabled(); // not an amount
+    await enterprise.getByLabel("New monthly price (e.g. 25000.00)").fill("45000.00");
+    await expect(publishPrices).toBeEnabled();
+    found.push(...(await axeViolations(billing, "plans change prices (billing)")));
     found.push(...(await axeViolations(billing, "plans (billing)")));
     for (const [name, heading] of [["Billing tasks", "Billing tasks"], ["Webhooks", "Billing webhook events"]] as const) {
-      await billing.getByRole("tab", { name, exact: true }).click();
+      await tab(billing, name);
       await expect(billing.getByRole("heading", { level: 2, name: heading })).toBeVisible();
       await expect(billing.getByRole("status").filter({ hasText: /^Loading / })).toHaveCount(0, { timeout: 15_000 });
       await expect(billing.getByTestId("failure")).toHaveCount(0);

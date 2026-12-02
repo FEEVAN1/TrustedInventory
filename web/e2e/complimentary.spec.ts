@@ -3,13 +3,13 @@
 // billing-restricted) and cannot approve their own request; the operations administrator, a different person, approves it, and the
 // workspace's access becomes Normal; revoking restricts it again at once. Every page passes the WCAG A and AA rules.
 import { expect, test, type Page } from "@playwright/test";
-import { api, asOtherUser, axeViolations, login, token } from "./support";
+import { api, asOtherUser, axeViolations, login, platformSection, token } from "./support";
 
 async function openConsole(page: Page, user: string): Promise<void> {
   await page.goto("/platform");
   await login(page, user, () => page.getByRole("button", { name: "Sign in" }).click());
   await expect(page.getByText("TrustedInventory platform")).toBeVisible();
-  await page.getByRole("tab", { name: "Complimentary", exact: true }).click();
+  await platformSection(page, "Complimentary");
   await expect(page.getByRole("heading", { level: 2, name: "Complimentary access" })).toBeVisible();
 }
 

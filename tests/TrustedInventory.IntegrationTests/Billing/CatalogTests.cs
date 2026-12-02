@@ -87,6 +87,73 @@ public sealed class CatalogTests(ApiFixture fx)
 
     [Fact]
     [Trait("Requirement", "ENT-001")]
+    [Trait("Requirement", "BIL-001")]
+    public async Task Changing_a_published_plans_prices_publishes_the_next_version_and_leaves_the_old_one_to_its_subscribers()
+    {
+        var client = Billing();
+        var draft = await (await client.PostJsonAsync("/platform/v1/plan-versions", Plan(Code()))).ExpectAsync(HttpStatusCode.Created);
+        var v1 = (string)draft["id"]!;
+        object Priced(string interval, long amount) => new
+        {
+            amount = new { currency = "NGN", minorUnits = amount, exponent = 2 }, interval, activeFrom = DateTimeOffset.UtcNow.AddMinutes(-1), reason = "set",
+        };
+        object Reprice(params (string Interval, long Amount)[] prices) => new
+        {
+            prices = prices.Select(p => new { amount = new { currency = "NGN", minorUnits = p.Amount, exponent = 2 }, interval = p.Interval }).ToArray(),
+            reason = "New prices for 2027",
+        };
+        var path = $"/platform/v1/plan-versions/{v1}/reprice";
+
+        // A draft is priced the usual way, not repriced.
+        await (await client.PostJsonAsync(path, Reprice(("Month", 300000)), "\"1\"")).ExpectProblemAsync(HttpStatusCode.Conflict, "INVALID_STATE");
+        await (await client.PostJsonAsync($"/platform/v1/plan-versions/{v1}/price-versions", Priced("Month", 250000), "\"1\"")).ExpectAsync(HttpStatusCode.Created);
+        await (await client.PostJsonAsync($"/platform/v1/plan-versions/{v1}/price-versions", Priced("Year", 2500000), "\"2\"")).ExpectAsync(HttpStatusCode.Created);
+        var published = await (await client.PostJsonAsync($"/platform/v1/plan-versions/{v1}/publish", new { reason = "go" }, "\"3\""))
+            .ExpectAsync(HttpStatusCode.OK);
+
+        // Preconditions, validation and permission.
+        await (await client.PostJsonAsync(path, Reprice(("Month", 300000)))).ExpectProblemAsync((HttpStatusCode)428, "PRECONDITION_REQUIRED");
+        await (await client.PostJsonAsync(path, Reprice(("Month", 300000)), "\"3\"")).ExpectProblemAsync(HttpStatusCode.PreconditionFailed, "VERSION_CONFLICT");
+        await (await client.PostJsonAsync(path, Reprice(("Month", 300000), ("Month", 310000)), "\"4\""))
+            .ExpectProblemAsync(HttpStatusCode.UnprocessableEntity, "VALIDATION_FAILED");
+        await (await client.PostJsonAsync(path, Reprice(("Month", -5)), "\"4\"")).ExpectProblemAsync(HttpStatusCode.UnprocessableEntity, "VALIDATION_FAILED");
+        await (await fx.Client(SeedData.PlatformAdmin, tenantId: null).PostJsonAsync(path, Reprice(("Month", 300000)), "\"4\""))
+            .ExpectProblemAsync(HttpStatusCode.Forbidden, "FORBIDDEN");
+
+        // Only the monthly price changes: the next version is published with it and keeps the yearly price.
+        var response = await client.PostJsonAsync(path, Reprice(("Month", 300000)), "\"4\"");
+        var v2 = await response.ExpectAsync(HttpStatusCode.Created);
+        Assert.Equal($"/platform/v1/plan-versions/{v2["id"]}", response.Headers.Location?.OriginalString);
+        Assert.Equal("Published", (string?)v2["status"]);
+        Assert.Equal((int)published["version"]! + 1, (int)v2["version"]!);
+        foreach (var field in new[] { "planCode", "name", "features", "limits", "trialDays" })
+            Assert.True(JsonNode.DeepEquals(published[field], v2[field]), $"{field} differs");
+        var prices = v2["prices"]!.AsArray().ToDictionary(p => (string)p!["interval"]!, p => p!);
+        Assert.Equal(300000L, (long)prices["Month"]["amount"]!["minorUnits"]!);
+        Assert.Equal(2500000L, (long)prices["Year"]["amount"]!["minorUnits"]!);
+        Assert.All(prices.Values, p => Assert.True((bool)p["displayApproved"]!));
+
+        // The plans page offers the new version only; the old one keeps its prices for the workspaces subscribed to it (ENT-001).
+        var listed = await PublicPlanIdsAsync();
+        Assert.Contains((string)v2["id"]!, listed);
+        Assert.DoesNotContain(v1, listed);
+        var old = await (await client.GetAsync($"/platform/v1/plan-versions?planCode={published["planCode"]}&limit=10")).ExpectAsync(HttpStatusCode.OK);
+        var v1Now = old["items"]!.AsArray().Single(p => (string)p!["id"]! == v1)!;
+        Assert.True(JsonNode.DeepEquals(published["prices"], v1Now["prices"]));
+
+        // The superseded version cannot be repriced again; the catalog records the change with its reason.
+        await (await client.PostJsonAsync(path, Reprice(("Year", 2600000)), "\"4\"")).ExpectProblemAsync(HttpStatusCode.Conflict, "INVALID_STATE");
+        await using var conn = new NpgsqlConnection(fx.ControlConnection);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("""
+            SELECT string_agg(action::text, ',' ORDER BY occurred_at, action) FROM cp.catalog_event WHERE plan_version_id = @id AND reason = 'New prices for 2027'
+            """, conn);
+        cmd.Parameters.AddWithValue("id", Guid.Parse((string)v2["id"]!));
+        Assert.Equal("PlanVersionCreated,PriceVersionCreated,PriceVersionCreated,PlanVersionPublished", (string?)await cmd.ExecuteScalarAsync());
+    }
+
+    [Fact]
+    [Trait("Requirement", "ENT-001")]
     [Trait("Requirement", "ONB-001")]
     public async Task Only_the_newest_published_version_of_a_plan_is_listed_and_offered()
     {

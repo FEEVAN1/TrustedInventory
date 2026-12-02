@@ -107,6 +107,7 @@ export function PublicFooter() {
     <footer className="site-footer">
       <Brand />
       <p className="muted">Synthetic development environment: billing runs against a labelled simulator and no real goods or payments are involved.</p>
+      <p className="copyright">&copy; {new Date().getFullYear()} Trusted Solution Ltd All Rights Reserved!</p>
     </footer>
   );
 }
@@ -238,12 +239,6 @@ function PlanCard({ plan, children }: { plan: PublicPlan; children?: ReactNode }
         <h3>{name}{fixture && <span className="chip quiet"> fixture</span>}</h3>
         {plan.trialDays > 0 && <span className="chip trial">{plan.trialDays}-day free trial</span>}
       </div>
-      <div className="plan-price">
-        {prices.length > 0
-          ? prices.map((p) => <p key={p.id} className="price"><span className="badge">{money(p.amount)}</span> per {p.interval.toLowerCase()}</p>)
-          : <p className="muted">Pricing is not published yet.</p>}
-        {plan.trialDays > 0 && <p className="fine">The trial is for a new business; one trial per workspace.</p>}
-      </div>
       <h4 className="plan-sub">What&apos;s included</h4>
       <ul className="ticks">{plan.features.map((f) => <li key={f}>{FEATURE_TEXT[f] ?? f}</li>)}</ul>
       <h4 className="plan-sub">Limits</h4>
@@ -251,6 +246,13 @@ function PlanCard({ plan, children }: { plan: PublicPlan; children?: ReactNode }
         {limits.map(([k, v]) => <div key={k}><dt>{LIMIT_TEXT[k] ?? k}</dt><dd>{limitValue(k, v)}</dd></div>)}
       </dl>
       {children}
+      {/* The price sits just below the button, at the foot of the card. */}
+      <div className="plan-price">
+        {prices.length > 0
+          ? <dl className="price-rows">{prices.map((p) => <div key={p.id}><dt>Per {p.interval.toLowerCase()}</dt><dd>{money(p.amount)}</dd></div>)}</dl>
+          : <p className="muted">Pricing is not published yet.</p>}
+        {plan.trialDays > 0 && <p className="fine">The trial is for a new business; one trial per workspace.</p>}
+      </div>
     </div>
   );
 }

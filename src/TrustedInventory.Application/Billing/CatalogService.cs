@@ -49,6 +49,13 @@ public interface IBillingCatalogStore
     /// <summary>Publishes a draft that has at least one price; same failures as <see cref="AddPriceAsync"/>.</summary>
     Task<CatalogPlanRow> PublishAsync(Guid planVersionId, int expectedRevision, CatalogChange change, CancellationToken ct);
 
+    /// <summary>
+    /// Publishes the next version of a published, current plan with new prices in one transaction (DEC-120); intervals not given keep the
+    /// source's active price. 404 if missing, 412 if the revision moved, 409 if the source is a draft or superseded.
+    /// </summary>
+    Task<CatalogPlanRow> RepriceAsync(Guid planVersionId, int expectedRevision, IReadOnlyList<NewPriceVersion> prices, CatalogChange change,
+        CancellationToken ct);
+
     /// <summary>Changes only the display name of a draft or published version (DEC-117); 404 if missing, 412 if the revision moved.</summary>
     Task<CatalogPlanRow> RenameAsync(Guid planVersionId, int expectedRevision, string name, CatalogChange change, CancellationToken ct);
 }
@@ -62,6 +69,10 @@ public sealed record CreatePriceVersionRequest(MoneyDto Amount, BillingInterval 
 public sealed record PublishPlanVersionRequest(string Reason);
 
 public sealed record RenamePlanVersionRequest(string Name, string Reason);
+
+public sealed record RepriceItem(MoneyDto Amount, BillingInterval Interval, string? ProviderPriceRef);
+
+public sealed record RepricePlanVersionRequest(IReadOnlyList<RepriceItem> Prices, string Reason);
 
 /// <summary>A plan version with its draft revision, which is the ETag for If-Match on price and publish calls.</summary>
 public sealed record PlanVersionView(PlanDto Plan, int Revision);
@@ -129,6 +140,36 @@ public sealed class CatalogService(IBillingCatalogStore store, ICursorCodec curs
         caller.RequireBilling();
         var reason = RequireReason(request.Reason);
         var row = await store.PublishAsync(planVersionId, ifMatch, Change(caller, reason), ct);
+        return new PlanVersionView(Dto(row, clock.GetUtcNow()), row.Revision);
+    }
+
+    /// <summary>
+    /// New prices for a published plan: the next version, published at once; subscribers of the source keep their price (DEC-120, ENT-001).
+    /// </summary>
+    public async Task<PlanVersionView> RepriceAsync(PlatformCaller caller, Guid planVersionId, int ifMatch, RepricePlanVersionRequest request,
+        CancellationToken ct)
+    {
+        caller.RequireBilling();
+        var reason = RequireReason(request.Reason);
+        var items = request.Prices ?? [];
+        if (items.Count is < 1 or > 2 || items.Any(i => i is null) || items.Select(i => i.Interval).Distinct().Count() != items.Count)
+            throw AppException.Validation("prices", "Give one new price for the month, the year, or both.");
+        var now = clock.GetUtcNow();
+        var prices = new List<NewPriceVersion>();
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            var field = $"prices[{i}]";
+            if (item.Amount is null)
+                throw AppException.Validation($"{field}.amount", "An amount is required.");
+            var amount = Rule($"{field}.amount", () => Money.Of(item.Amount.Currency, item.Amount.MinorUnits, item.Amount.Exponent));
+            Rule($"{field}.amount", () => CatalogRules.ValidatePrice(amount));
+            if (item.ProviderPriceRef is { } reference && (reference.Length is < 1 or > 200 || string.IsNullOrWhiteSpace(reference)))
+                throw AppException.Validation($"{field}.providerPriceRef", "A provider price reference is 1 to 200 characters.");
+            prices.Add(new NewPriceVersion(amount.Currency, amount.MinorUnits, amount.Exponent, item.Interval, now,
+                item.ProviderPriceRef is null ? null : options.Provider, item.ProviderPriceRef));
+        }
+        var row = await store.RepriceAsync(planVersionId, ifMatch, prices, Change(caller, reason), ct);
         return new PlanVersionView(Dto(row, clock.GetUtcNow()), row.Revision);
     }
 

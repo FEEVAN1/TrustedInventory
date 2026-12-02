@@ -2,11 +2,13 @@
 // incident restrictions, retention holds, closure withdrawal, deletion approval) and billing (plan and price versions, publication,
 // reconciliation tasks including disputes and unpaid invoices, webhook events). Served at /platform against /platform/v1. No tenant
 // stock is reachable here; every action carries a reason and is audited by the server, which checks the caller's platform role again.
-import { useCallback, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { ApiError, request, type Failure, type Page } from "./api";
 import { currentSession, signIn, signOut } from "./auth";
 import { Brand, Logo } from "./brand";
-import { Act, Field, Pick, Tabs, when, withReauth } from "./kit";
+import { Act, Field, Pick, when, withReauth } from "./kit";
+import { MenuButton, SidebarLayout, useSidebar } from "./sidebar";
+import { PublicFooter } from "./public";
 import { Empty, FailureView, Loaded, ScreenBoundary, useLoad, type Load } from "./ui";
 
 const platform = <T,>(path: string, options: Parameters<typeof request>[1] = {}) =>
@@ -43,12 +45,48 @@ function List<T>({ list, what, empty, children }: { list: ReturnType<typeof useP
   );
 }
 
-const TABS = ["Health", "Tenants", "Provisioning", "Alerts", "Plans", "Billing tasks", "Complimentary", "Webhooks", "Users"] as const;
+// The console's areas, in the sidebar; each has its own address (/platform#plans), so the back button and bookmarks work.
+const SECTIONS = [
+  ["health", "Health"], ["tenants", "Tenants"], ["provisioning", "Provisioning"], ["alerts", "Alerts"], ["plans", "Plans"],
+  ["billing-tasks", "Billing tasks"], ["complimentary", "Complimentary"], ["webhooks", "Webhooks"], ["users", "Users"],
+] as const;
+type Section = (typeof SECTIONS)[number][0];
+
+function sectionOf(hash: string): Section {
+  const id = hash.replace(/^#/, "");
+  return SECTIONS.find(([s]) => s === id)?.[0] ?? "health";
+}
+
+function useSection(): Section {
+  const [section, setSection] = useState(() => sectionOf(location.hash));
+  useEffect(() => {
+    const on = () => setSection(sectionOf(location.hash));
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return section;
+}
+
+function PlatformMenu({ section, onNavigate }: { section: Section; onNavigate: () => void }) {
+  return (
+    <nav aria-label="Platform" id="platform-menu" className="sidebar-nav">
+      <div className="nav-group">
+        <ul>
+          {SECTIONS.map(([id, label]) => (
+            <li key={id}><a href={`#${id}`} onClick={onNavigate} aria-current={id === section ? "page" : undefined}>{label}</a></li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  );
+}
 
 export function PlatformConsole() {
-  const [tab, setTab] = useState<string>("Health");
+  const section = useSection();
+  const sidebar = useSidebar();
   if (!currentSession())
     return (
+      <>
       <main className="signin">
         <div className="signin-card">
           <Logo size={56} />
@@ -57,31 +95,35 @@ export function PlatformConsole() {
           <button type="button" onClick={() => void signIn("/platform")}>Sign in</button>
         </div>
       </main>
+      <PublicFooter />
+      </>
     );
   return (
     <>
       <header>
+        <MenuButton sidebar={sidebar} controls="platform-menu" />
         <Brand suffix="platform" />
         <span className="badge">No tenant stock is visible here</span>
         <span className="spacer" />
         <button type="button" className="secondary" onClick={signOut}>Sign out</button>
       </header>
-      <main>
-        <h1 className="visually-hidden">Platform console</h1>
-        <Tabs tabs={TABS} active={tab} onChange={setTab} />
-        <p className="muted">Each area needs its platform role; the server refuses the others and says so.</p>
-        <ScreenBoundary key={tab}>
-        {tab === "Health" && <Health />}
-        {tab === "Tenants" && <Tenants />}
-        {tab === "Provisioning" && <ProvisioningJobs />}
-        {tab === "Alerts" && <Alerts />}
-        {tab === "Plans" && <Plans />}
-        {tab === "Billing tasks" && <BillingTasks />}
-        {tab === "Complimentary" && <Complimentary />}
-        {tab === "Webhooks" && <Webhooks />}
-        {tab === "Users" && <Users />}
-        </ScreenBoundary>
-      </main>
+      <SidebarLayout sidebar={sidebar} menu={<PlatformMenu section={section} onNavigate={sidebar.navigated} />}>
+        <main>
+          <h1 className="visually-hidden">Platform console</h1>
+          <p className="muted">Each area needs its platform role; the server refuses the others and says so.</p>
+          <ScreenBoundary key={section}>
+            {section === "health" && <Health />}
+            {section === "tenants" && <Tenants />}
+            {section === "provisioning" && <ProvisioningJobs />}
+            {section === "alerts" && <Alerts />}
+            {section === "plans" && <Plans />}
+            {section === "billing-tasks" && <BillingTasks />}
+            {section === "complimentary" && <Complimentary />}
+            {section === "webhooks" && <Webhooks />}
+            {section === "users" && <Users />}
+          </ScreenBoundary>
+        </main>
+      </SidebarLayout>
     </>
   );
 }
@@ -147,16 +189,24 @@ function Tenants() {
         {(rows) => (
           <table>
             <thead><tr><th>Workspace</th><th>Lifecycle</th><th>Access</th><th>Plan</th><th>Subscription</th><th /></tr></thead>
-            <tbody>{rows.map((r) => (
-              <tr key={r.tenant.id}><td>{r.tenant.name}<br /><span className="muted">{r.tenant.slug}</span></td><td>{r.tenant.lifecycle}</td>
-                <td><span className={`badge ${r.tenant.accessMode}`}>{r.tenant.accessMode}</span>{r.tenant.retentionHold && <span className="badge warn">Retention hold</span>}</td>
-                <td>{r.planCode ?? "-"}</td><td>{r.subscriptionState ?? "-"}</td>
-                <td><button type="button" className="secondary small" onClick={() => setOpen(open === r.tenant.id ? null : r.tenant.id)}>{open === r.tenant.id ? "Close" : "Open"}</button></td></tr>
-            ))}</tbody>
+            <tbody>{rows.map((r) => {
+              // The workspace's details and actions open directly under its row.
+              const expanded = open === r.tenant.id;
+              const detailId = `tenant-${r.tenant.id}`;
+              return (
+                <Fragment key={r.tenant.id}>
+                  <tr><td>{r.tenant.name}<br /><span className="muted">{r.tenant.slug}</span></td><td>{r.tenant.lifecycle}</td>
+                    <td><span className={`badge ${r.tenant.accessMode}`}>{r.tenant.accessMode}</span>{r.tenant.retentionHold && <span className="badge warn">Retention hold</span>}</td>
+                    <td>{r.planCode ?? "-"}</td><td>{r.subscriptionState ?? "-"}</td>
+                    <td><button type="button" className="secondary small" aria-expanded={expanded} aria-controls={expanded ? detailId : undefined}
+                      onClick={() => setOpen(expanded ? null : r.tenant.id)}>{expanded ? "Close" : "Manage"}</button></td></tr>
+                  {expanded && <tr id={detailId} className="detail-row"><td colSpan={6}><TenantDetail id={r.tenant.id} onChanged={list.reload} /></td></tr>}
+                </Fragment>
+              );
+            })}</tbody>
           </table>
         )}
       </List>
-      {open && <TenantDetail key={open} id={open} onChanged={list.reload} />}
     </section>
   );
 }
@@ -288,16 +338,33 @@ function Plans() {
   return (
     <section aria-labelledby="plans">
       <h2 id="plans">Plan catalog</h2>
-      <p className="muted">Draft versions can be edited; publishing makes a version and its prices available and approves their display (section 28).</p>
+      <p className="muted">Draft versions can be edited; publishing makes a version and its prices available and approves their display (section 28).
+        To change a published plan&apos;s prices, use Change prices on its current version: the next version is published with the new prices,
+        and workspaces already subscribed keep theirs.</p>
       <List list={list} what="plan versions" empty="No plan version yet.">
-        {(rows) => <ul className="cards">{rows.map((p) => <li key={`${p.id}-${p.revision}`}><PlanCard plan={p} onDone={list.reload} /></li>)}</ul>}
+        {(rows) => {
+          // The current version of each plan: the newest published one (DEC-118); older published versions are superseded.
+          const newest = new Map<string, number>();
+          for (const p of rows) if (p.status !== "Draft") newest.set(p.planCode, Math.max(newest.get(p.planCode) ?? 0, p.version));
+          return <ul className="cards">{rows.map((p) => (
+            <li key={`${p.id}-${p.revision}`}>
+              <PlanCard plan={p} superseded={p.status !== "Draft" && newest.get(p.planCode) !== p.version} onDone={list.reload} />
+            </li>
+          ))}</ul>;
+        }}
       </List>
       <NewPlanVersion onDone={list.reload} />
     </section>
   );
 }
 
-function PlanCard({ plan, onDone }: { plan: PlanVersion; onDone: () => void }) {
+/** Typed major units ("2500" or "2500.50") to integer minor units by string handling, never floating point (exponent 2). */
+function minorOf(major: string): number | null {
+  const [whole, fraction = ""] = major.trim().split(".");
+  return /^\d+(\.\d{1,2})?$/.test(major.trim()) ? Number(`${whole}${fraction.padEnd(2, "0")}`) : null;
+}
+
+function PlanCard({ plan, superseded, onDone }: { plan: PlanVersion; superseded: boolean; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const [major, setMajor] = useState("");
   const [currency, setCurrency] = useState("XTS");
@@ -308,7 +375,8 @@ function PlanCard({ plan, onDone }: { plan: PlanVersion; onDone: () => void }) {
   const minor = /^\d+(\.\d{1,2})?$/.test(major) ? Number(`${whole}${fraction.padEnd(2, "0")}`) : null;
   return (
     <div className="panel">
-      <h3>{plan.name} <span className="badge">{plan.planCode} v{plan.version}</span> <span className="badge">{plan.status}</span></h3>
+      <h3>{plan.name} <span className="badge">{plan.planCode} v{plan.version}</span> <span className="badge">{plan.status}</span>
+        {superseded && <span className="badge warn">Superseded</span>}</h3>
       <p className="muted">{plan.features.join(", ")} · {Object.entries(plan.limits).map(([k, v]) => `${k} ${v}`).join(", ")} · trial {plan.trialDays} days</p>
       {plan.prices.length === 0 ? <Empty>No price yet.</Empty> : (
         <ul>{plan.prices.map((x) => <li key={x.id}>{x.amount.currency} {(x.amount.minorUnits / 10 ** x.amount.exponent).toFixed(x.amount.exponent)} per {x.interval.toLowerCase()} from {when(x.activeFrom)}
@@ -332,8 +400,42 @@ function PlanCard({ plan, onDone }: { plan: PlanVersion; onDone: () => void }) {
           <p className="muted">XTS is the test currency and is never shown to customers; live charging stays refused until approved (DEC-068).</p>
         </>
       )}
+      {plan.status !== "Draft" && !superseded && <RepricePlan plan={plan} onDone={onDone} />}
       <RenamePlan plan={plan} onDone={onDone} />
     </div>
+  );
+}
+
+/**
+ * New monthly and/or yearly prices for a plan's current published version: the next version is published with them at once, and an
+ * interval left blank keeps its price. Workspaces subscribed to this version keep their price (DEC-120, ENT-001).
+ */
+function RepricePlan({ plan, onDone }: { plan: PlanVersion; onDone: () => void }) {
+  const [monthly, setMonthly] = useState("");
+  const [yearly, setYearly] = useState("");
+  const [currency, setCurrency] = useState(plan.prices[0]?.amount.currency ?? "NGN");
+  const [why, setWhy] = useState("");
+  const month = monthly.trim() ? minorOf(monthly) : undefined;
+  const year = yearly.trim() ? minorOf(yearly) : undefined;
+  const prices = [["Month", month], ["Year", year]].filter(([, m]) => m !== undefined) as [string, number | null][];
+  const valid = prices.length > 0 && prices.every(([, m]) => m !== null) && why.trim().length > 0;
+  return (
+    <details>
+      <summary>Change prices</summary>
+      <p className="muted">Publishes v{plan.version + 1} of {plan.name} with the new prices; a blank field keeps its current price. Workspaces already
+        subscribed keep their price until they change plan.</p>
+      <div className="row">
+        <Field label="New monthly price (e.g. 25000.00)" value={monthly} onChange={setMonthly} inputMode="decimal" />
+        <Field label="New yearly price (e.g. 250000.00)" value={yearly} onChange={setYearly} inputMode="decimal" />
+        <Pick label="Price currency" value={currency} onChange={setCurrency} options={["NGN", "XTS"]} />
+      </div>
+      <Field label="Why the prices change" value={why} onChange={setWhy} />
+      <Act label="Publish new prices" disabled={!valid}
+        confirm={`Publish v${plan.version + 1} of ${plan.name} with these prices? New customers get them; existing subscribers keep theirs.`}
+        run={() => platform(`/plan-versions/${plan.id}/reprice`, { ifMatch: plan.revision,
+          body: { prices: prices.map(([interval, m]) => ({ amount: { currency, minorUnits: m, exponent: 2 }, interval })), reason: why } })}
+        onDone={onDone} okText="New prices published." />
+    </details>
   );
 }
 

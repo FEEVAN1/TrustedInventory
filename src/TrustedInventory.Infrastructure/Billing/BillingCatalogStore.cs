@@ -108,6 +108,97 @@ public sealed class BillingCatalogStore(ControlDataSource control) : IBillingCat
         return (await ReadPlansAsync(conn, null, " WHERE id = @id", ct, ("id", planVersionId))).Single();
     }
 
+    public async Task<CatalogPlanRow> RepriceAsync(Guid planVersionId, int expectedRevision, IReadOnlyList<NewPriceVersion> prices,
+        CatalogChange change, CancellationToken ct)
+    {
+        await using var conn = await control.Source.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        string code;
+        await using (var cmd = new NpgsqlCommand("SELECT plan_code, revision, published_at FROM cp.plan_version WHERE id = @id FOR UPDATE", conn, tx))
+        {
+            cmd.Parameters.AddWithValue("id", planVersionId);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            if (!await r.ReadAsync(ct))
+                throw AppException.NotFound("Plan version");
+            code = r.GetString(0);
+            if (r.GetInt32(1) != expectedRevision)
+                throw AppException.VersionConflict();
+            if (r.IsDBNull(2))
+                throw AppException.InvalidState("This version is a draft: add its prices and publish it instead.");
+        }
+        // Serialise versions per plan code, as drafting does; then the source must still be the plan's current version (DEC-118).
+        await ExecAsync(conn, tx, "SELECT pg_advisory_xact_lock(hashtextextended('plan:' || @code, 0))", ct, ("code", code));
+        var superseded = await ScalarAsync<bool>(conn, tx, """
+            SELECT EXISTS (SELECT 1 FROM cp.plan_version s JOIN cp.plan_version n ON n.plan_code = s.plan_code
+                           WHERE s.id = @id AND n.published_at IS NOT NULL AND n.is_public AND n.version > s.version)
+            """, ct, ("id", planVersionId));
+        if (superseded)
+            throw AppException.InvalidState("A newer version of this plan is already published; change that version's prices.");
+
+        // The next version: the same name, features, limits, trial and visibility; published at once (the guard freezes it from here).
+        var id = Guid.CreateVersion7();
+        await ExecAsync(conn, tx, """
+            INSERT INTO cp.plan_version (id, plan_code, version, display_name, features, quotas, trial_days, is_public, created_by, created_at)
+            SELECT @id, s.plan_code, (SELECT max(version) FROM cp.plan_version WHERE plan_code = s.plan_code) + 1, s.display_name, s.features,
+                   s.quotas, s.trial_days, s.is_public, @actor, @at
+            FROM cp.plan_version s WHERE s.id = @source
+            """, ct, ("id", id), ("source", planVersionId), ("actor", change.Actor), ("at", change.At));
+        await RecordAsync(conn, tx, "PlanVersionCreated", id, null, change, new { repricedFrom = planVersionId }, ct);
+
+        // New prices, then the source's active prices for the intervals not given (without its provider reference, which is unique).
+        var given = prices.Select(p => p.Interval.ToString()).ToArray();
+        foreach (var price in prices)
+            await InsertPriceAsync(conn, tx, id, price, change, ct);
+        var kept = new List<NewPriceVersion>();
+        await using (var cmd = new NpgsqlCommand("""
+            SELECT currency, minor_unit_amount, exponent, billing_interval::text FROM cp.price_version
+            WHERE plan_version_id = @id AND active_from <= @at AND (active_to IS NULL OR active_to > @at) AND NOT (billing_interval::text = ANY(@given))
+            ORDER BY active_from DESC
+            """, conn, tx))
+        {
+            cmd.Parameters.AddWithValue("id", planVersionId);
+            cmd.Parameters.AddWithValue("at", change.At);
+            cmd.Parameters.AddWithValue("given", given);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+            {
+                var interval = Enum.Parse<BillingInterval>(r.GetString(3));
+                if (kept.All(k => k.Interval != interval))
+                    kept.Add(new NewPriceVersion(r.GetString(0).Trim(), r.GetInt64(1), r.GetInt16(2), interval, change.At, null, null));
+            }
+        }
+        foreach (var price in kept)
+            await InsertPriceAsync(conn, tx, id, price, change, ct);
+
+        await ExecAsync(conn, tx, "UPDATE cp.price_version SET display_approved = true WHERE plan_version_id = @id AND currency = 'NGN'", ct, ("id", id));
+        await ExecAsync(conn, tx, "UPDATE cp.plan_version SET published_at = @at, revision = revision + 1 WHERE id = @id", ct, ("id", id), ("at", change.At));
+        await RecordAsync(conn, tx, "PlanVersionPublished", id, null, change, new { publishedAt = change.At, repricedFrom = planVersionId }, ct);
+        await tx.CommitAsync(ct);
+        return (await ReadPlansAsync(conn, null, " WHERE id = @id", ct, ("id", id))).Single();
+    }
+
+    private static async Task InsertPriceAsync(NpgsqlConnection conn, NpgsqlTransaction tx, Guid planVersionId, NewPriceVersion price,
+        CatalogChange change, CancellationToken ct)
+    {
+        var id = Guid.CreateVersion7();
+        try
+        {
+            await ExecAsync(conn, tx, """
+                INSERT INTO cp.price_version (id, plan_version_id, currency, minor_unit_amount, exponent, billing_interval, active_from,
+                                              provider, provider_price_ref, created_by, created_at)
+                VALUES (@id, @plan, @cur, @amt, @exp, @int::cp.billing_interval, @from, @provider, @ref, @actor, @at)
+                """, ct, ("id", id), ("plan", planVersionId), ("cur", price.Currency), ("amt", price.MinorUnits), ("exp", (short)price.Exponent),
+                ("int", price.Interval.ToString()), ("from", price.ActiveFrom), ("provider", (object?)price.Provider ?? DBNull.Value),
+                ("ref", (object?)price.ProviderPriceRef ?? DBNull.Value), ("actor", change.Actor), ("at", change.At));
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            throw AppException.Validation("prices", "That provider price reference is already used by another price.");
+        }
+        await RecordAsync(conn, tx, "PriceVersionCreated", planVersionId, id, change,
+            new { price.Currency, price.MinorUnits, price.Exponent, interval = price.Interval.ToString() }, ct);
+    }
+
     public async Task<CatalogPlanRow> RenameAsync(Guid planVersionId, int expectedRevision, string name, CatalogChange change, CancellationToken ct)
     {
         await using var conn = await control.Source.OpenConnectionAsync(ct);

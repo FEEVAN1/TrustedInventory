@@ -641,6 +641,7 @@ function ChangePassword() {
 export function AccountHome() {
   if (!currentSession())
     return (
+      <>
       <main className="signin">
         <div className="signin-card">
           <Logo size={56} />
@@ -649,6 +650,8 @@ export function AccountHome() {
           <button type="button" onClick={() => void signIn("/account")}>Sign in</button>
         </div>
       </main>
+      <PublicFooter />
+      </>
     );
   return (
     <>

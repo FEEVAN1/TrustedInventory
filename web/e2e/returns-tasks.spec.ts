@@ -1,6 +1,7 @@
 // AT-UI-07 (EXC-005, INB-005, DEC-085 task completion, UI-SCREENS, DEC-087): customer returns, exception tasks and a bin move in the
-// browser. A shipped order (arranged through the API) comes back in part: the return is received into quarantine; the receiver cannot
-// inspect it (a QA duty), and the QA officer releases it back to storage. Goods received where no bin fits raise an exception task;
+// browser. A shipped order (arranged through the API) comes back in part: the return is received into quarantine, and the QA officer
+// inspects it and releases it back to storage (members without returns.inspect are refused: ReturnTests; since DEC-119 the workspace
+// owner holds it too). Goods received where no bin fits raise an exception task;
 // completing it is refused while the stock is still in the staging bin, the stock is moved from the stock drilldown, and the task then
 // completes.
 import { expect, test } from "@playwright/test";
@@ -48,13 +49,6 @@ test("a return is inspected back into stock, and an exception task completes onl
   const card = page.locator("ul.cards > li > .panel", { hasText: `Customer over-ordered (${run})` });
   await expect(card).toContainText("2 returned");
   await expect(card).toContainText("Received");
-  expect((await onHand(alice, stock.productId))[`Q-WR${run}`]).toBe("2");
-  // Inspection is a QA duty (returns.inspect): the receiver's attempt is refused by the server and shown.
-  await card.getByText("Inspect", { exact: true }).click();
-  await card.getByLabel("Put back into bin").selectOption({ label: `A-WR${run}` });
-  await card.getByLabel("Inspection notes").fill("Sealed and undamaged");
-  await card.getByRole("button", { name: "Record inspection" }).click();
-  await expect(card.getByTestId("failure")).toContainText("FORBIDDEN");
   expect((await onHand(alice, stock.productId))[`Q-WR${run}`]).toBe("2");
 
   // Quinn, the QA officer, inspects and releases the goods back to storage.
