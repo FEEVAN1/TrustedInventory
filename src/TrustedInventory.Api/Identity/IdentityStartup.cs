@@ -21,15 +21,19 @@ public sealed class IdentityClientOptions
 /// </summary>
 public sealed class IdentityStartup(IServiceProvider services, IConfiguration config, IHostEnvironment environment) : IHostedService
 {
-    /// <summary>The synthetic users the seed data and tests already know, with the subjects their memberships use.</summary>
-    public static readonly IReadOnlyList<(Guid Id, string UserName, string DisplayName)> SyntheticUsers =
+    /// <summary>
+    /// The synthetic users the seed data and tests already know, with the subjects their memberships use. The test users get the shared
+    /// authenticator seed, so automated tests can compute their codes; the Super Admin is the account a person uses by hand, so it starts
+    /// with no authenticator and sets one up (QR code and recovery codes) on its first sign-in, like every real account (DEC-119).
+    /// </summary>
+    public static readonly IReadOnlyList<(Guid Id, string UserName, string DisplayName, bool SharedAuthenticator)> SyntheticUsers =
     [
-        (Guid.Parse("00000000-0000-4000-8000-000000000001"), "platform-admin", "Platform Admin"),
-        (Guid.Parse("00000000-0000-4000-8000-000000000002"), "alice", "Alice Synthetic"),
-        (Guid.Parse("00000000-0000-4000-8000-000000000003"), "quinn", "Quinn Synthetic"),
-        (Guid.Parse("00000000-0000-4000-8000-000000000004"), "bob", "Bob Synthetic"),
-        (Guid.Parse("00000000-0000-4000-8000-000000000005"), "billing-operator", "Billing Operator"),
-        (Guid.Parse("00000000-0000-4000-8000-000000000006"), "super-admin", "Super Admin"),
+        (Guid.Parse("00000000-0000-4000-8000-000000000001"), "platform-admin", "Platform Admin", true),
+        (Guid.Parse("00000000-0000-4000-8000-000000000002"), "alice", "Alice Synthetic", true),
+        (Guid.Parse("00000000-0000-4000-8000-000000000003"), "quinn", "Quinn Synthetic", true),
+        (Guid.Parse("00000000-0000-4000-8000-000000000004"), "bob", "Bob Synthetic", true),
+        (Guid.Parse("00000000-0000-4000-8000-000000000005"), "billing-operator", "Billing Operator", true),
+        (Guid.Parse("00000000-0000-4000-8000-000000000006"), "super-admin", "Super Admin", false),
     ];
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -94,7 +98,7 @@ public sealed class IdentityStartup(IServiceProvider services, IConfiguration co
         // The authenticator key is the base32 form of the seed's UTF-8 bytes, so the codes the browser tests compute from
         // TI_DEV_OTP_SECRET (web/e2e/support.ts totp) are the codes Identity expects.
         var authenticatorKey = Base32(Encoding.UTF8.GetBytes(otpSecret));
-        foreach (var (id, userName, displayName) in SyntheticUsers)
+        foreach (var (id, userName, displayName, sharedAuthenticator) in SyntheticUsers)
         {
             if (await users.FindByIdAsync(id.ToString()) is not null)
                 continue;
@@ -109,6 +113,8 @@ public sealed class IdentityStartup(IServiceProvider services, IConfiguration co
                 LockoutEnabled = true,
             };
             Check(await users.CreateAsync(user, password), userName);
+            if (!sharedAuthenticator)
+                continue;
             // UserManager only offers a random new key; the store takes the given one, and UpdateAsync saves it.
             await store.SetAuthenticatorKeyAsync(user, authenticatorKey, ct);
             Check(await users.UpdateAsync(user), userName);

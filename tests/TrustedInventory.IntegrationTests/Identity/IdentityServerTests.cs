@@ -225,6 +225,23 @@ public sealed class IdentityServerTests(ApiFixture fx)
 
     [Fact]
     [Trait("Requirement", "IDN-001")]
+    [Trait("Requirement", "IDN-003")]
+    public async Task The_synthetic_super_admin_sets_up_an_authenticator_on_first_sign_in()
+    {
+        // No shared seed: after the password the next step is setting up an authenticator, not entering a code (DEC-119).
+        var browser = new IdentityBrowser(fx);
+        Assert.Equal("EnrolAuthenticator", await IdentityBrowser.StepAsync(await browser.PasswordAsync("super-admin", ApiFixture.SyntheticPassword)));
+        var setup = await browser.Http.GetFromJsonAsync<JsonElement>("/api/v1/account/authenticator-setup");
+        var key = Totp.FromBase32(setup.GetProperty("sharedKey").GetString()!.Replace(" ", "", StringComparison.Ordinal));
+        // A code from the shared development seed is not this account's authenticator; its own key's code enrols it.
+        Assert.NotEqual(HttpStatusCode.OK, (await browser.PostAsync("/api/v1/account/authenticator", new { code = Totp.Code(SeededKey) })).StatusCode);
+        var enrolled = await browser.PostAsync("/api/v1/account/authenticator", new { code = Totp.Code(key) });
+        Assert.Equal(HttpStatusCode.OK, enrolled.StatusCode);
+        Assert.Equal(10, (await enrolled.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("codes").GetArrayLength());
+    }
+
+    [Fact]
+    [Trait("Requirement", "IDN-001")]
     public async Task A_seeded_synthetic_user_signs_in_with_the_development_password_and_seed()
     {
         var browser = new IdentityBrowser(fx);
