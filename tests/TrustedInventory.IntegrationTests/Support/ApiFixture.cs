@@ -101,6 +101,7 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Cors:AllowedOrigins:0", "http://localhost:5173");
             web.UseSetting("RateLimit:AccountPerMinute", "100000");
             web.UseSetting("Platform:BillingSubjects:0", SeedData.PlatformBilling);
+            web.UseSetting("Platform:SuperAdministratorSubjects:0", SeedData.PlatformSuperAdmin);
             web.UseSetting("Billing:Simulator:SigningSecret", SimulatorSecret);
             web.UseSetting("Billing:InboxKey", Convert.ToBase64String(InboxKey));
             web.UseSetting("Paging:CursorKey", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 1)).ToArray()));

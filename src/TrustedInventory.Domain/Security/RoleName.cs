@@ -56,7 +56,8 @@ public static class RoleBundles
         [RoleName.Auditor] =
             [Permissions.CatalogRead, Permissions.StockRead, Permissions.AuditRead, Permissions.ExportsCreate, Permissions.AlertsRead],
         [RoleName.TelemetryIntegration] = [Permissions.TelemetryIngest],
-        // Granted only by signup or an accepted ownership transfer (DEC-036, SOD-5).
+        // Granted only by signup or an accepted ownership transfer (DEC-036, SOD-5); completed below with every other workspace
+        // permission except quality sign-off (DEC-119).
         [RoleName.TenantOwner] =
         [
             Permissions.BillingRead, Permissions.BillingManage, Permissions.SubscriptionCancel,
@@ -66,6 +67,30 @@ public static class RoleBundles
         [RoleName.BillingAdministrator] = [Permissions.BillingRead, Permissions.BillingManage],
         [RoleName.PlatformBilling] = [Permissions.PlatformBillingManage, Permissions.PlatformHealthRead],
     };
+
+    /// <summary>
+    /// Quality sign-off stays with a QaOfficer granted by a different administrator (SOD-3), so medical QA is independent even of the
+    /// workspace owner (DEC-119).
+    /// </summary>
+    public static readonly IReadOnlySet<string> QualitySignOff = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Permissions.ApprovalsSignQuality, Permissions.QualityRelease,
+    };
+
+    static RoleBundles()
+    {
+        // The workspace owner is the workspace's super admin: every workspace role's permissions, less quality sign-off (DEC-119).
+        RoleName[] workspaceRoles =
+        [
+            RoleName.TenantAdministrator, RoleName.WarehouseManager, RoleName.Receiver, RoleName.Picker, RoleName.Dispatcher,
+            RoleName.QaOfficer, RoleName.InventoryApprover, RoleName.Auditor, RoleName.BillingAdministrator,
+        ];
+        Bundles[RoleName.TenantOwner] = Bundles[RoleName.TenantOwner]
+            .Concat(workspaceRoles.SelectMany(r => Bundles[r]))
+            .Where(p => !QualitySignOff.Contains(p))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
 
     public static IReadOnlyList<string> PermissionsOf(RoleName role) => Bundles[role];
 }

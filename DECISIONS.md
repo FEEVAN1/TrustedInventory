@@ -2489,3 +2489,23 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   it: it can still check out or switch billing interval on its own version (ENT-001). A newer version published but not public (a
   contract-only version) does not supersede the public one.
 - **Evidence:** `CatalogTests.Only_the_newest_published_version_of_a_plan_is_listed_and_offered`.
+
+## DEC-119 Platform Super Admin; a workspace's owner holds every workspace permission except quality sign-off (SAS-003, SOD-8, ONB-006, D03)
+- **Status:** Adopted (owner decision, 1 Dec 2026: "The super admin role is for managing the platform (plans, pricing, workspaces), not
+  for individual workspaces. For workspaces, the person who created it should be the super admin." Two-person rules kept; quality
+  sign-off kept separate.)
+- **Conflict:** platform staff were split into operations (`Platform:AdministratorSubjects`) and billing (`Platform:BillingSubjects`)
+  so that no one account ran both (SOD-8, DEC-066). In a workspace the creator held TenantOwner and TenantAdministrator only, so the
+  person who started a business could not receive, pick, dispatch, count, sign inventory approvals or read the audit trail without
+  granting themselves more roles (D03 left the bundles to the owner).
+- **Resolution:**
+  - **Platform Super Admin:** subjects listed in `Platform:SuperAdministratorSubjects` count as both platform operations and platform
+    billing: every tab of the platform console (tenants, provisioning, alerts, users and recovery, plans and prices, billing tasks,
+    complimentary access, webhooks). Still no tenant permission and no workspace data: the console shows each workspace, its plan and
+    its usage counts, never its products or stock (SOD-8, SAS-004; no impersonation, section 26). The two-person rules stay: a Super
+    Admin cannot approve complimentary access they requested, and cannot reset their own authenticator. MFA is required as for every
+    platform caller. Development seeds a synthetic `super-admin` user listed there.
+  - **Workspace owner:** the TenantOwner bundle is every workspace permission except quality sign-off (`approvals.sign.quality`,
+    `quality.release`), which a different administrator still grants through QaOfficer (SOD-3), so medical QA stays independent. The
+    bundle moves with an ownership transfer and applies at once to existing owners. Every approval still needs a signer other than
+    its requester (SOD-1); medical adjustments still need quality as well as inventory signing (SOD-2).

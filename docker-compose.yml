@@ -48,6 +48,8 @@ x-app-settings: &app-settings
   Platform__AdministratorSubjects__0: 00000000-0000-4000-8000-000000000001
   # Synthetic platform billing operator (DEC-089): a separate person from the operations administrator.
   Platform__BillingSubjects__0: 00000000-0000-4000-8000-000000000005
+  # Synthetic platform Super Admin (DEC-119): operations and billing in one account; never workspace data.
+  Platform__SuperAdministratorSubjects__0: 00000000-0000-4000-8000-000000000006
   Cors__AllowedOrigins__0: http://localhost:5173
 
 services:

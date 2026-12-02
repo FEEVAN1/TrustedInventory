@@ -21,6 +21,8 @@ public static class PlatformEndpoints
 {
     public const string AdministratorsKey = "Platform:AdministratorSubjects";
     public const string BillingKey = "Platform:BillingSubjects";
+    /// <summary>Platform Super Admins: listed here, a subject counts as both operations and billing (DEC-119). Never tenant data.</summary>
+    public const string SuperAdministratorsKey = "Platform:SuperAdministratorSubjects";
 
     public static IEndpointRouteBuilder MapPlatformEndpoints(this IEndpointRouteBuilder app)
     {
@@ -108,7 +110,10 @@ public static class PlatformEndpoints
     public static PlatformCaller Caller(HttpContext http) =>
         new(http.User.FindFirst("sub")!.Value, IsListed(http, AdministratorsKey), Problems.TraceId(http), IsListed(http, BillingKey));
 
-    private static bool IsListed(HttpContext http, string key)
+    private static bool IsListed(HttpContext http, string key) =>
+        InList(http, key) || (key is AdministratorsKey or BillingKey && InList(http, SuperAdministratorsKey));
+
+    private static bool InList(HttpContext http, string key)
     {
         var subject = http.User.FindFirst("sub")?.Value;
         var listed = http.RequestServices.GetRequiredService<IConfiguration>().GetSection(key).Get<string[]>() ?? [];

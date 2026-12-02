@@ -63,6 +63,21 @@ public class CallerContextTests
     }
 
     [Fact]
+    [Trait("Requirement", "ONB-006")]
+    [Trait("Requirement", "SOD-3")]
+    public void The_workspace_owner_holds_every_workspace_permission_except_quality_sign_off()
+    {
+        var owner = RoleBundles.PermissionsOf(RoleName.TenantOwner).ToHashSet(StringComparer.Ordinal);
+        // Every human workspace permission: tenant and warehouse scope (device scope is the telemetry service principal's).
+        var workspace = Permissions.Scopes.Where(s => s.Value is PermissionScope.Tenant or PermissionScope.Warehouse).Select(s => s.Key).ToHashSet();
+        workspace.ExceptWith(RoleBundles.QualitySignOff);
+        Assert.Equal(workspace.Order(StringComparer.Ordinal), owner.Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(Permissions.ApprovalsSignQuality, owner);
+        Assert.DoesNotContain(Permissions.QualityRelease, owner);
+        Assert.All(owner, p => Assert.NotEqual(PermissionScope.Platform, Permissions.Scopes[p]));
+    }
+
+    [Fact]
     [Trait("Requirement", "DEC-007")]
     public void Every_bundled_permission_is_in_the_catalogue()
     {
