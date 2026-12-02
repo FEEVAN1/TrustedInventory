@@ -63,6 +63,7 @@ Separation-of-duty rules apply regardless of how many roles a user holds (sectio
 |------|-------------|
 | PlatformAdministrator | `platform.tenants.manage`, `platform.health.read`, `platform.identity.manage`. Platform operations and account recovery; no tenant data or stock access. |
 | PlatformBilling | `platform.billing.manage`, `platform.health.read`. Separate from operations; no tenant stock access (section 05). |
+| Platform Super Admin | PlatformAdministrator and PlatformBilling together, for subjects listed in `Platform:SuperAdministratorSubjects` (DEC-119): the whole platform console. Still no tenant permission or workspace data; two-person rules unchanged. |
 | TenantAdministrator | `tenant.members.manage`, `tenant.config.manage`, `catalog.manage`, `catalog.read`, `warehouses.manage`, `devices.manage`, `stock.read` |
 | WarehouseManager | `catalog.read`, `stock.read`, `purchase-orders.create`, `purchase-orders.approve`, `orders.create`, `orders.allocate`, `transfers.manage`, `counts.perform`, `counts.manage`, `adjustments.request`, `adjustments.post`, `returns.manage`, `approvals.request`, `tasks.manage`, `alerts.read`, `alerts.acknowledge`, `quality.hold` |
 | Receiver | `catalog.read`, `stock.read`, `receipts.post`, `putaway.confirm`, `returns.manage`, `counts.perform` |
@@ -72,7 +73,7 @@ Separation-of-duty rules apply regardless of how many roles a user holds (sectio
 | InventoryApprover | `catalog.read`, `stock.read`, `approvals.sign.inventory` |
 | Auditor | `catalog.read`, `stock.read`, `audit.read`, `exports.create`, `alerts.read` |
 | TelemetryIntegration | `telemetry.ingest` (service principal bound to its devices) |
-| TenantOwner | `billing.read`, `billing.manage`, `subscription.cancel`, `tenant.ownership.transfer`, `tenant.close`, `billing.delegate`, `exports.create`. Granted only by signup or ownership transfer (DEC-036). |
+| TenantOwner | The workspace super admin (DEC-119): `billing.read`, `billing.manage`, `subscription.cancel`, `tenant.ownership.transfer`, `tenant.close`, `billing.delegate`, `exports.create`, plus every permission of TenantAdministrator, WarehouseManager, Receiver, Picker, Dispatcher, QaOfficer, InventoryApprover, Auditor and BillingAdministrator **except quality sign-off** (`approvals.sign.quality`, `quality.release`), which only a QaOfficer granted by another administrator holds (SOD-3). Granted only by signup or ownership transfer (DEC-036). |
 | BillingAdministrator | `billing.read`, `billing.manage`. No inventory permission implied (ONB-006). |
 
 ## Separation-of-duty rules (server-enforced)
@@ -91,7 +92,9 @@ Separation-of-duty rules apply regardless of how many roles a user holds (sectio
   tenant administrator cannot cancel service, transfer ownership or close the tenant (ONB-006).
 - **SOD-7** Ownership transfer, closure and signing need recent re-authentication (5 minutes, DEC-009).
 - **SOD-8** Platform roles never hold tenant permissions, and billing operators cannot read stock
-  (SAS-004); enforced by database roles as well (DEC-035).
+  (SAS-004); enforced by database roles as well (DEC-035). A platform Super Admin holds operations and billing
+  together (DEC-119) but still no tenant permission; complimentary access still needs an approver other than its
+  requester, and no one resets their own authenticator.
 
 ## SaaS gates in the request pipeline (SAS-005)
 

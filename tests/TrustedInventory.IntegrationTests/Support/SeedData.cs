@@ -10,6 +10,7 @@ public sealed class SeedData
 {
     public const string PlatformAdmin = "user-platform-admin";
     public const string PlatformBilling = "user-platform-billing";
+    public const string PlatformSuperAdmin = "user-platform-super-admin";
 
     public required TenantSeed A { get; init; }
     public required TenantSeed B { get; init; }

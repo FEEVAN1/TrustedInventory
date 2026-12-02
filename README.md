@@ -124,7 +124,7 @@ Building the images is memory-heavy. If Docker stops the build for low memory, c
 | Web | http://localhost:5173 (light-blue theme, DEC-104) |
 | PostgreSQL | localhost:55432 |
 
-Synthetic users: `platform-admin` (platform operations), `billing-operator` (platform billing), `alice`, `quinn`, `bob`, sharing the password and TOTP seed from `.env`.
+Synthetic users: `platform-admin` (platform operations), `billing-operator` (platform billing), `super-admin` (platform Super Admin: operations and billing, DEC-119), `alice`, `quinn`, `bob`, sharing the password and TOTP seed from `.env`.
 No hosts-file entry is needed: tokens name `http://localhost:8081/` as issuer (DEC-114). All data is
 synthetic; the outbox sink and checkpoint retention store are simulations.
 

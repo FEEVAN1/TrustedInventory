@@ -17,7 +17,7 @@ public sealed class IdentityClientOptions
 
 /// <summary>
 /// Runs once at startup (DEC-114): registers the configured public clients with OpenIddict (code flow with PKCE only) and, in
-/// Development and Testing only, makes sure the five SYNTHETIC users exist with their fixed subjects (AGT-004).
+/// Development and Testing only, makes sure the six SYNTHETIC users exist with their fixed subjects (AGT-004).
 /// </summary>
 public sealed class IdentityStartup(IServiceProvider services, IConfiguration config, IHostEnvironment environment) : IHostedService
 {
@@ -29,6 +29,7 @@ public sealed class IdentityStartup(IServiceProvider services, IConfiguration co
         (Guid.Parse("00000000-0000-4000-8000-000000000003"), "quinn", "Quinn Synthetic"),
         (Guid.Parse("00000000-0000-4000-8000-000000000004"), "bob", "Bob Synthetic"),
         (Guid.Parse("00000000-0000-4000-8000-000000000005"), "billing-operator", "Billing Operator"),
+        (Guid.Parse("00000000-0000-4000-8000-000000000006"), "super-admin", "Super Admin"),
     ];
 
     public async Task StartAsync(CancellationToken cancellationToken)
