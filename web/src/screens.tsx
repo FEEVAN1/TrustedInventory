@@ -113,7 +113,7 @@ export function Receive() {
       <Loaded load={orders} what="purchase orders" onRetry={reload}>
         {(rows) => {
           const open = rows.filter((o) => o.status === "Approved" || o.status === "PartReceived");
-          return open.length === 0 ? <Empty>No purchase order is waiting for receipt.</Empty> : (
+          return open.length === 0 ? <Empty>No purchase order is waiting for receipt. Create one and approve it under <a href="#/purchase-orders">Purchase orders</a>.</Empty> : (
             <ul className="cards">{open.map((o) => (
               <li key={o.id}><button type="button" onClick={() => setSelected(o)} data-testid={`po-${o.reference}`}>{o.reference} <span className="badge">{o.status}</span></button></li>
             ))}</ul>

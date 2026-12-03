@@ -10,6 +10,7 @@ import { Adjustments, Counts, Returns, Tasks, Transfers } from "./exceptions";
 import { Devices, Recalls, Traceability } from "./quality";
 import { Alerts, Approvals, NotFound, Orders, Putaway, Receive, StockExplorer, Workspaces } from "./screens";
 import { PlatformConsole } from "./platform";
+import { PurchaseOrders } from "./purchasing";
 import { Landing, PublicPlans } from "./public";
 import { AccountHome, ForgotPassword, Login, MyAccount, Register, ResetPassword, VerifyEmail } from "./identity";
 import { Brand } from "./brand";
@@ -22,6 +23,7 @@ import "./styles.css";
 type Route = { title: string; group: string; needs: string[]; view: (p: { membership: MyMembership }) => JSX.Element };
 const routes: Record<string, Route> = {
   "#/": { title: "Stock", group: "Operate", needs: ["stock.read"], view: StockExplorer },
+  "#/purchase-orders": { title: "Purchase orders", group: "Operate", needs: ["purchase-orders.create", "purchase-orders.approve"], view: PurchaseOrders },
   "#/receive": { title: "Receive", group: "Operate", needs: ["receipts.post"], view: Receive },
   "#/putaway": { title: "Putaway", group: "Operate", needs: ["putaway.confirm"], view: Putaway },
   "#/orders": { title: "Orders", group: "Operate", needs: ["orders.allocate", "picks.confirm", "dispatch.post"], view: Orders },
