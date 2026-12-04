@@ -139,12 +139,16 @@ function Invitations() {
 
 interface Settings { reservationExpiryHours: number; defaultMinRemainingShelfLifeDays: number; overReceiptTolerancePercent: number; approvalExpiryMinutes: number; idempotencyRetentionDays: number; telemetry: { readingIntervalSeconds: number; staleAfterSeconds: number; futureSkewSeconds: number } }
 interface Configuration { id: string; version: number; settings: Settings; effectiveFrom: string; reason: string; createdBy?: string; createdAt: string }
+type Editable = "reservationExpiryHours" | "defaultMinRemainingShelfLifeDays" | "idempotencyRetentionDays";
 
-// The settings a workspace can change; each applies to work created after the new version (DEC-116).
-const SETTING_LABELS: [keyof Omit<Settings, "telemetry">, string][] = [
-  ["reservationExpiryHours", "Reservations expire after (hours)"],
-  ["defaultMinRemainingShelfLifeDays", "Default minimum remaining shelf life to ship (days)"],
-  ["idempotencyRetentionDays", "Keep command replay records (days)"],
+// The settings a workspace can change; each applies to work created after the new version (DEC-116). The server validates the ranges.
+const EDITABLE: { key: Editable; label: string; unit: string; help: string }[] = [
+  { key: "reservationExpiryHours", label: "Hold reserved stock for", unit: "hours",
+    help: "Stock reserved for an order is released again if it hasn't been picked within this time." },
+  { key: "defaultMinRemainingShelfLifeDays", label: "Minimum shelf life to ship", unit: "days",
+    help: "The default for new order lines: a lot needs at least this many days before it expires to be allocated. 0 allows any lot that hasn't expired." },
+  { key: "idempotencyRetentionDays", label: "Remember repeated requests for", unit: "days",
+    help: "How long a scan or button press that is sent twice (for example after a dropped connection) is recognised and not applied again." },
 ];
 // Controls fixed in this release; shown so people know the rule, never edited (DEC-116).
 const FIXED_LABELS: [string, (s: Settings) => string][] = [
@@ -152,49 +156,138 @@ const FIXED_LABELS: [string, (s: Settings) => string][] = [
   ["Signed approvals expire after", (s) => `${s.approvalExpiryMinutes} minutes`],
   ["Expected device reading interval", (s) => `${s.telemetry.readingIntervalSeconds} seconds`],
   ["Accepted device clock skew", (s) => `${s.telemetry.futureSkewSeconds} seconds`],
-  ["Device stale after", () => "set on each storage profile"],
+  ["Device counts as stale after", () => "set on each storage profile"],
 ];
+
+const dateTime = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const amount = (key: Editable, v: number) => {
+  const unit = EDITABLE.find((e) => e.key === key)!.unit;
+  return `${v} ${v === 1 ? unit.replace(/s$/, "") : unit}`;
+};
+
+/** Names for the people who made changes; members the caller can't list show as "a team member". */
+function useMemberNames(): (subject: string | undefined) => string {
+  const [members] = useLoad(() => list<{ userSubject: string; displayName: string | null }>("/memberships?limit=200").catch(() => []), []);
+  return (subject) => {
+    if (!subject) return "the system";
+    const m = members.state === "ready" ? members.data.find((x) => x.userSubject === subject) : undefined;
+    return m?.displayName ?? "a team member";
+  };
+}
 
 export function SettingsScreen() {
   const [current, reload] = useLoad(() => request<Configuration>("/configuration"), []);
   const versions = usePaged<Configuration>("/configuration/versions?limit=20");
+  const nameOf = useMemberNames();
   return (
     <Screen id="settings" title="Workspace settings">
-      <p className="muted">Each change is a new version with a reason; earlier versions stay readable (CFG-001).</p>
+      <p className="muted lead">Rules for new work in this workspace. Each change is saved as a new version with its reason, and every earlier version stays in the history.</p>
       <Loaded load={current} what="settings" onRetry={reload}>
-        {(c) => <EditSettings key={c.version} current={c} onDone={() => { reload(); versions.reload(); }} />}
-      </Loaded>
-      <h3>History</h3>
-      <PagedList paged={versions} what="versions" empty="No earlier version.">
-        {(rows) => (
-          <table>
-            <thead><tr><th>Version</th><th>Effective</th><th>Reason</th><th>By</th></tr></thead>
-            <tbody>{rows.map((v) => <tr key={v.id}><td>{v.version}</td><td>{when(v.effectiveFrom)}</td><td>{v.reason}</td><td>{v.createdBy ?? "-"}</td></tr>)}</tbody>
-          </table>
+        {(c) => (
+          <>
+            <EditSettings key={c.version} current={c} by={nameOf(c.createdBy)} onDone={() => { reload(); versions.reload(); }} />
+            <section className="panel" aria-labelledby="fixed-controls">
+              <h3 id="fixed-controls"><LockIcon /> Fixed controls</h3>
+              <p className="muted">Set by the platform to protect stock and signatures. They can't be changed from this workspace.</p>
+              <dl className="facts settings-facts">{FIXED_LABELS.map(([text, value]) => <Fragment key={text}><dt>{text}</dt><dd>{value(c.settings)}</dd></Fragment>)}</dl>
+            </section>
+          </>
         )}
-      </PagedList>
+      </Loaded>
+      <section className="panel" aria-labelledby="settings-history">
+        <h3 id="settings-history">History</h3>
+        <PagedList paged={versions} what="versions" empty="No earlier version.">
+          {(rows) => <History rows={rows} nameOf={nameOf} />}
+        </PagedList>
+      </section>
     </Screen>
   );
 }
 
-function EditSettings({ current, onDone }: { current: Configuration; onDone: () => void }) {
-  const [s, setS] = useState(current.settings);
+function EditSettings({ current, by, onDone }: { current: Configuration; by: string; onDone: () => void }) {
+  const [values, setValues] = useState<Record<Editable, string>>(() =>
+    Object.fromEntries(EDITABLE.map((e) => [e.key, String(current.settings[e.key])])) as Record<Editable, string>);
   const [reason, setReason] = useState("");
-  const changed = JSON.stringify(s) !== JSON.stringify(current.settings);
+  const parsed = (k: Editable) => (values[k].trim() === "" ? NaN : Number(values[k]));
+  const changedKeys = EDITABLE.filter((e) => parsed(e.key) !== current.settings[e.key]).map((e) => e.key);
+  const invalid = EDITABLE.some((e) => !Number.isInteger(parsed(e.key)) || parsed(e.key) < 0);
+  const next: Settings = { ...current.settings, ...Object.fromEntries(EDITABLE.map((e) => [e.key, parsed(e.key)])) };
+  const hint = invalid ? "Use whole numbers of 0 or more." : changedKeys.length === 0 ? "Change a value to save a new version."
+    : !reason.trim() ? "Give a reason for the change to save it." : `${changedKeys.length} change${changedKeys.length === 1 ? "" : "s"} ready to save.`;
   return (
-    <div className="panel">
-      <p>Version {current.version}, effective {when(current.effectiveFrom)}: {current.reason}</p>
-      <div className="grid">
-        {SETTING_LABELS.map(([k, text]) => <Field key={k} label={text} value={String(s[k])} onChange={(v) => setS({ ...s, [k]: Number(v) })} inputMode="numeric" />)}
-        <Field label="Reason for the change" value={reason} onChange={setReason} />
+    <section className="panel" aria-labelledby="stock-rules">
+      <div className="settings-head">
+        <h3 id="stock-rules">Stock rules</h3>
+        <span className="badge">Version {current.version}</span>
       </div>
-      <h4>Fixed controls</h4>
-      <p className="muted">These protect stock and signatures and cannot be changed in this release.</p>
-      <dl className="facts">{FIXED_LABELS.map(([text, value]) => <Fragment key={text}><dt>{text}</dt><dd>{value(current.settings)}</dd></Fragment>)}</dl>
-      <p className="muted">A new version applies to reservations, order lines and replay records created after it; existing ones keep their values.</p>
-      <Act label="Save as new version" disabled={!changed || !reason} run={() => request("/configuration/versions", { ifMatch: current.version, body: { settings: s, reason } })} onDone={onDone} okText="New version saved." />
-    </div>
+      <p className="muted settings-meta">In effect since {dateTime(current.effectiveFrom)}, set by {by}. Reason: &ldquo;{current.reason}&rdquo;</p>
+      <div className="settings-rows">
+        {EDITABLE.map((e) => {
+          const id = `setting-${e.key}`;
+          const changed = changedKeys.includes(e.key);
+          return (
+            <div key={e.key} className={changed ? "setting-row changed" : "setting-row"}>
+              <div className="setting-text">
+                <label htmlFor={id}>{e.label}</label>
+                <p id={`${id}-help`} className="muted">{e.help}</p>
+              </div>
+              <div className="setting-input">
+                <span className="input-unit">
+                  <input id={id} inputMode="numeric" value={values[e.key]} aria-describedby={`${id}-help`}
+                    onChange={(ev) => setValues({ ...values, [e.key]: ev.target.value })} />
+                  <span aria-hidden="true">{e.unit}</span>
+                </span>
+                {changed && <span className="was">was {amount(e.key, current.settings[e.key])}</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="settings-save">
+        <label>Reason for the change
+          <input value={reason} onChange={(ev) => setReason(ev.target.value)} placeholder="e.g. Customers collect within two days" />
+        </label>
+        <p className="muted small-print" role="status">{hint}</p>
+        <p className="muted small-print">New values apply to reservations, order lines and requests created after you save; existing ones keep theirs.</p>
+        <Act label="Save as new version" disabled={invalid || changedKeys.length === 0 || !reason.trim()}
+          run={() => request("/configuration/versions", { ifMatch: current.version, body: { settings: next, reason: reason.trim() } })} onDone={onDone} okText="New version saved." />
+      </div>
+    </section>
   );
+}
+
+/** Versions newest first, each with what it changed from the one before it. */
+function History({ rows, nameOf }: { rows: Configuration[]; nameOf: (s: string | undefined) => string }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, 5);
+  return (
+    <>
+      <ol className="history">
+        {shown.map((v, i) => {
+          const before = rows[i + 1];
+          const changes = before ? EDITABLE.filter((e) => before.settings[e.key] !== v.settings[e.key]) : [];
+          return (
+            <li key={v.id}>
+              <div className="history-head">
+                <span className="badge">Version {v.version}</span>
+                <span className="muted">{dateTime(v.effectiveFrom)} · {nameOf(v.createdBy)}</span>
+              </div>
+              <p className="history-reason">{v.reason}</p>
+              {before && (changes.length > 0
+                ? <ul className="history-changes">{changes.map((e) => <li key={e.key}>{e.label}: {amount(e.key, before.settings[e.key])} → <strong>{amount(e.key, v.settings[e.key])}</strong></li>)}</ul>
+                : <p className="muted small-print">No change to the editable settings.</p>)}
+              {!before && v.version === 1 && <p className="muted small-print">The workspace&rsquo;s first settings.</p>}
+            </li>
+          );
+        })}
+      </ol>
+      {rows.length > 5 && <button type="button" className="secondary" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${rows.length} loaded versions`}</button>}
+    </>
+  );
+}
+
+function LockIcon() {
+  return <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" className="lock"><rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>;
 }
 
 // ---------------------------------------------------------------- Audit trail (AUD-001..003)
