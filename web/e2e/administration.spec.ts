@@ -63,11 +63,15 @@ test("team, settings and device administration write through the screens", async
   const days = before.settings.idempotencyRetentionDays === 30 ? 31 : 30;
   await page.goto("/#/settings");
   await settled(page);
-  await page.getByLabel("Keep command replay records (days)").fill(String(days));
+  await page.getByLabel("Remember repeated requests for").fill(String(days));
+  await expect(page.getByText(`was ${before.settings.idempotencyRetentionDays} days`)).toBeVisible();
   await page.getByLabel("Reason for the change").fill(`AT-UI-05 ${run}`);
   await page.getByRole("button", { name: "Save as new version" }).click();
-  await expect(page.getByText(new RegExp(`^Version ${before.version + 1}, effective .*: AT-UI-05 ${run}$`))).toBeVisible();
-  await expect(page.getByRole("row", { name: new RegExp(`AT-UI-05 ${run}`) })).toBeVisible();
+  const rules = page.getByRole("region", { name: "Stock rules" });
+  await expect(rules.getByText(`Version ${before.version + 1}`, { exact: true })).toBeVisible();
+  await expect(rules).toContainText(`Reason: “AT-UI-05 ${run}”`);
+  const latest = page.getByRole("region", { name: "History" }).getByRole("listitem").filter({ hasText: `AT-UI-05 ${run}` });
+  await expect(latest).toContainText(`Remember repeated requests for: ${before.settings.idempotencyRetentionDays} days → ${days} days`);
   const after = await call<{ version: number; settings: { idempotencyRetentionDays: number } }>(alice, "/configuration");
   expect(after.version).toBe(before.version + 1);
   expect(after.settings.idempotencyRetentionDays).toBe(days);

@@ -1,6 +1,6 @@
 // Screens for the receive-to-dispatch path, the QA inbox and alerts (section 17, DEC-082). Every write goes through the API; the
 // browser never decides stock, eligibility, access or entitlements.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, describe, request, selectTenant, type Page } from "./api";
 import { reauthenticate } from "./auth";
 import { Choice, PagedList, SearchPicker, usePaged, type Bucket, type ProductRow } from "./kit";
@@ -58,10 +58,22 @@ export function Workspaces({ onSelected }: { onSelected: () => void }) {
  * Dashboard and stock explorer (section 17): on-hand, reserved and free quantities with server-side filters, lot and serial drilldown,
  * and the open quarantine, expiry and stale-device alerts at the top.
  */
+/** Filters a link may preset, e.g. #/stock?quality=Hold from the dashboard (navigation only). */
+function stockLinkParams(): URLSearchParams {
+  return new URLSearchParams(location.hash.split("?")[1] ?? "");
+}
+
 export function StockExplorer() {
-  const [quality, setQuality] = useState("");
-  const [warehouse, setWarehouse] = useState("");
+  const [quality, setQuality] = useState(() => stockLinkParams().get("quality") ?? "");
+  const [warehouse, setWarehouse] = useState(() => stockLinkParams().get("warehouse") ?? "");
   const [product, setProduct] = useState<ProductRow | null>(null);
+  const linkedProduct = stockLinkParams().get("product");
+  useEffect(() => {
+    if (!linkedProduct) return;
+    let live = true;
+    request<ProductRow>(`/products/${encodeURIComponent(linkedProduct)}`).then((p) => { if (live) setProduct(p); }, () => undefined);
+    return () => { live = false; };
+  }, [linkedProduct]);
   const [eligibleOnly, setEligibleOnly] = useState(false);
   const [open, setOpen] = useState<Bucket | null>(null);
   const path = `/stock?limit=50${quality ? `&qualityStatus=${quality}` : ""}${warehouse ? `&warehouseId=${warehouse}` : ""}${product ? `&productId=${product.id}` : ""}${eligibleOnly ? "&eligibleOnly=true" : ""}`;

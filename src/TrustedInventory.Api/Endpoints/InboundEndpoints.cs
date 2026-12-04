@@ -61,6 +61,10 @@ public static class InboundEndpoints
                 svc.ListAsync(new StockFilter(warehouseId, productId, lotId, binId, qualityStatus, eligibleOnly ?? false, includeEmpty ?? false),
                     q.ToPage(), ct))
             .WithName("listStock").RequirePermission(Permissions.StockRead);
+        // Dashboard counts (UI-DASHBOARD, DEC-121).
+        stock.MapGet("/summary", (StockSummaryService svc, [FromQuery] Guid? warehouseId, [FromQuery] int? days, [FromQuery] string? timeZone,
+                CancellationToken ct) => svc.GetAsync(warehouseId, days, timeZone, ct))
+            .WithName("getStockSummary").RequirePermission(Permissions.StockRead);
         stock.MapGet("/{id:guid}", async (HttpContext http, StockService svc, Guid id, CancellationToken ct) =>
                 Conventions.Ok(http, await svc.GetAsync(id, ct)))
             .WithName("getStockBucket").RequirePermission(Permissions.StockRead);

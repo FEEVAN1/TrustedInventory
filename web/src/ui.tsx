@@ -45,6 +45,7 @@ const RECOVERY: Record<string, [string, string]> = {
   "upgrade-plan": ["#/billing", "Compare plans and upgrade"],
   "billing-recovery": ["#/billing", "Go to billing"],
   "view-closure": ["#/workspace", "See the closure status"],
+  "contact-support": ["/contact", "Contact support"],
 };
 
 function recoveryOf(problem: Problem | undefined): [string, string] | undefined {

@@ -92,6 +92,7 @@ export function PublicHeader() {
       <nav aria-label="Public">
         <a href="/plans">Plans</a>
         <SignupLink>Start a workspace</SignupLink>
+        <a href="/contact">Contact</a>
       </nav>
       <span className="spacer" />
       <span className="header-actions">
@@ -106,9 +107,84 @@ export function PublicFooter() {
   return (
     <footer className="site-footer">
       <Brand />
+      <p className="footer-contact">Questions? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> · <a href="/contact">Contact us</a></p>
       <p className="muted">Synthetic development environment: billing runs against a labelled simulator and no real goods or payments are involved.</p>
       <p className="copyright">&copy; {new Date().getFullYear()} Trusted Solution Ltd All Rights Reserved!</p>
     </footer>
+  );
+}
+
+/** The one public contact address (the API's Support:Contact carries the same address for the service-status page). */
+export const CONTACT_EMAIL = "hello@trusted.com.ng";
+const mailto = (subject: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+
+const TOPICS: { title: string; subject: string; text: string; tips: string[] }[] = [
+  { title: "Plans and pricing", subject: "Plans and pricing", text: "Not sure which plan fits your business, or need more than a plan offers?",
+    tips: ["How many warehouses and people will use it", "Whether you handle medical or temperature-controlled goods"] },
+  { title: "Help with your workspace", subject: "Help with my workspace", text: "Something not working as expected, or a question about a screen?",
+    tips: ["Your workspace name", "What you were doing and what you saw", "The trace id, if the screen showed one"] },
+  { title: "Billing and payments", subject: "Billing question", text: "Questions about a payment, an invoice or your subscription?",
+    tips: ["Your workspace name", "The invoice number, if it is about an invoice"] },
+];
+
+/** Contact page (public, signed in or not): one address, with what to include so a reply can help the first time. */
+export function ContactPage() {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(CONTACT_EMAIL).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); }, () => undefined);
+  };
+  return (
+    <>
+      <PublicHeader />
+      <main className="public">
+        <section aria-labelledby="contact" className="contact-page">
+          <div className="contact-intro">
+            <p className="eyebrow">Contact</p>
+            <h1 id="contact">Talk to us</h1>
+            <p className="lead">Questions about plans, your workspace or billing all go to one address. Tell us a little about what you need and we will get
+              back to you by email.</p>
+          </div>
+          <div className="panel contact-card">
+            <span className="contact-icon" aria-hidden="true"><MailIcon /></span>
+            <div>
+              <p className="contact-label">Email</p>
+              <p className="contact-address"><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
+              <p className="muted">Trusted Solution Ltd</p>
+            </div>
+            <span className="contact-actions">
+              <a className="button" href={`mailto:${CONTACT_EMAIL}`}>Write an email</a>
+              <button type="button" className="secondary" onClick={copy}>{copied ? "Copied" : "Copy address"}</button>
+              <span className="sr-only" role="status">{copied ? "Email address copied" : ""}</span>
+            </span>
+          </div>
+          <h2 className="contact-topics-title">What is it about?</h2>
+          <ul className="cards contact-topics">
+            {TOPICS.map((t) => (
+              <li key={t.title} className="panel">
+                <h3>{t.title}</h3>
+                <p>{t.text}</p>
+                <p className="muted small-print">It helps to include:</p>
+                <ul className="tips">{t.tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>
+                <a href={mailto(t.subject)}>Email about {t.title.toLowerCase()}</a>
+              </li>
+            ))}
+          </ul>
+          <div className="alert offline contact-safety" role="note">
+            <strong>Keep your account safe</strong>
+            <p>We will never ask for your password, authenticator codes, recovery codes or card number. Please don&rsquo;t send them by email.</p>
+          </div>
+        </section>
+      </main>
+      <PublicFooter />
+    </>
+  );
+}
+
+function MailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" />
+    </svg>
   );
 }
 

@@ -2524,3 +2524,22 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   subscribed to it keep their contracted price until they change plan; new signups, checkouts and plan changes get the new version
   (DEC-118). A draft or superseded source is refused (409 `INVALID_STATE`). Existing subscriptions are never moved to a new price.
 - **Evidence:** `CatalogTests.Changing_a_published_plans_prices_publishes_the_next_version_and_leaves_the_old_one_to_its_subscribers`.
+
+## DEC-121 Dashboard home screen with a server-side stock and movement summary (section 17, UI-DASHBOARD, STK-004)
+- **Status:** Adopted (owner request, 4 Dec 2026: "add a dashboard which displays stock or inventory summaries, with beautiful
+  graphical representation of stock or inventory movement").
+- **Conflict:** section 17 lists "Dashboard / stock explorer", but only the explorer (a paged list of stock lines) was built. Summaries
+  built in the browser would need every page of stock and of the ledger, and would tempt adding quantities of different products,
+  which are in different units and mean nothing together (DEC-014).
+- **Resolution:** a read-only operation `getStockSummary` (`GET /stock/summary`, `stock.read`, `core_inventory`, the caller's
+  warehouse scope, optional `warehouseId`, `days` 7-90, default 30, and `timeZone`, default UTC) returns counts only: products, stock
+  lines, lots, lines not Available, reserved lines, lots expiring within 30 days and expired (judged in each warehouse's own zone as
+  everywhere else, MED-003); lines per quality status and per warehouse; lots per expiry band; ledger movements per calendar day in the
+  requested zone by direction (into stock: no source; out of stock: no destination; moved within: both), per movement type, and the
+  eight most active products with their in and out quantities in the product's own base unit. The ledger is grouped in the database.
+  The web app's home screen (`#/`) is now the Dashboard; the stock list moved to `#/stock` and accepts `quality`, `warehouse` and
+  `product` from the dashboard's links. Charts are drawn as SVG without a new package, in three validated categorical colours with a
+  legend, a keyboard-readable tooltip and a table view; status colours appear only with an icon and a label. Nothing in the summary
+  decides stock, eligibility or access.
+- **Evidence:** `StockSummaryTests` (counts, units, windows, time zones, warehouse filter, validation); AT-UI-21 at handheld and
+  desktop widths.

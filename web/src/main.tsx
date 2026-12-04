@@ -9,9 +9,10 @@ import { Catalog, Locations } from "./catalog";
 import { Adjustments, Counts, Returns, Tasks, Transfers } from "./exceptions";
 import { Devices, Recalls, Traceability } from "./quality";
 import { Alerts, Approvals, NotFound, Orders, Putaway, Receive, StockExplorer, Workspaces } from "./screens";
+import { Dashboard } from "./dashboard";
 import { PlatformConsole } from "./platform";
 import { PurchaseOrders } from "./purchasing";
-import { Landing, PublicPlans } from "./public";
+import { ContactPage, Landing, PublicPlans } from "./public";
 import { AccountHome, ForgotPassword, Login, MyAccount, Register, ResetPassword, VerifyEmail } from "./identity";
 import { Brand } from "./brand";
 import { Loaded, ScreenBoundary, useLoad } from "./ui";
@@ -22,7 +23,8 @@ import "./styles.css";
 // routes the member can open. This is navigation only: the server checks every call and the screen shows its refusal.
 type Route = { title: string; group: string; needs: string[]; view: (p: { membership: MyMembership }) => JSX.Element };
 const routes: Record<string, Route> = {
-  "#/": { title: "Stock", group: "Operate", needs: ["stock.read"], view: StockExplorer },
+  "#/": { title: "Dashboard", group: "Operate", needs: ["stock.read"], view: Dashboard },
+  "#/stock": { title: "Stock", group: "Operate", needs: ["stock.read"], view: StockExplorer },
   "#/purchase-orders": { title: "Purchase orders", group: "Operate", needs: ["purchase-orders.create", "purchase-orders.approve"], view: PurchaseOrders },
   "#/receive": { title: "Receive", group: "Operate", needs: ["receipts.post"], view: Receive },
   "#/putaway": { title: "Putaway", group: "Operate", needs: ["putaway.confirm"], view: Putaway },
@@ -170,6 +172,7 @@ function App() {
   if (accountPage) return accountPage();
   // Public surfaces (section 29, SAS-003): the product page, plans and signup do not need a workspace; signup asks for sign-in itself.
   if (location.pathname === "/plans") return <PublicPlans />;
+  if (location.pathname === "/contact") return <ContactPage />;
   if (location.pathname === "/signup") return <Landing />; // the product page with the signup dialog open
   // The platform console is a separate surface with its own authorization (SAS-003); it never shows workspace data.
   if (location.pathname === "/platform") return <PlatformConsole />;

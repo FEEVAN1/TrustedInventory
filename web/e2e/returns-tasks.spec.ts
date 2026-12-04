@@ -79,7 +79,7 @@ test("a return is inspected back into stock, and an exception task completes onl
 
   // A storage bin is added; the stock moves there from the stock drilldown.
   await created("/bins", { zoneId: weZone.id, code: `A-WE${run}`, kind: "Storage" });
-  await page.goto("/#/");
+  await page.goto("/#/stock");
   await page.getByLabel("Warehouse").selectOption({ label: `WE${run} · Synthetic WE${run}` });
   await page.getByRole("row", { name: new RegExp(`^IN-WE${run}`) }).getByRole("button", { name: "Details" }).click();
   const line = page.locator(".panel", { has: page.getByRole("heading", { name: new RegExp(`in IN-WE${run}`) }) });
