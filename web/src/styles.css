@@ -75,8 +75,10 @@ main { padding: 1.25rem 1rem 2.5rem; max-width: 1200px; margin: 0 auto; }
 .sidebar-nav a:hover { background: var(--accent-tint); color: var(--accent-strong); }
 .sidebar-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
 @media (max-width: 760px) {
-  .sidebar { display: none; position: fixed; top: 0; left: 0; bottom: 0; z-index: 50; width: min(18rem, 85vw); max-height: none;
-    background: var(--panel); border-right: 0; box-shadow: var(--shadow-lift); padding-top: 0.75rem; }
+  /* An explicit screen height (dvh where supported) so a long menu scrolls inside the drawer instead of running off the screen. */
+  .sidebar { display: none; position: fixed; top: 0; left: 0; bottom: auto; z-index: 50; width: min(18rem, 85vw); height: 100vh; height: 100dvh;
+    max-height: none; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-right: 0; box-shadow: var(--shadow-lift);
+    padding-top: 0.75rem; }
   .drawer-open .sidebar { display: block; }
   .sidebar-close { display: inline-flex; align-items: center; margin: 0 0 0.5rem auto; }
   .sidebar-backdrop { position: fixed; inset: 0; z-index: 45; background: rgb(15 42 67 / 35%); }
