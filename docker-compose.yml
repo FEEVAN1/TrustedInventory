@@ -40,7 +40,7 @@ x-app-settings: &app-settings
   RateLimit__PerIdentityPerMinute: "1200"
   # Development only (DEC-088): browser tests start real workspaces; production keeps the default of 3 per identity per day (ONB-007).
   Saas__Abuse__SignupsPerIdentityPerDay: "50"
-  Support__Contact: ${TI_SUPPORT_CONTACT:-Not configured}
+  Support__Contact: ${TI_SUPPORT_CONTACT:-hello@trusted.com.ng}
   Auth__Audience: trustedinventory-api
   # Re-authentication ID tokens are addressed to the web client (DEC-009, DEC-086: found by the browser approval run).
   Auth__ReauthAudiences__0: trustedinventory-api

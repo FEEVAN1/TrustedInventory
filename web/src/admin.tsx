@@ -181,7 +181,7 @@ export function SettingsScreen() {
   const nameOf = useMemberNames();
   return (
     <Screen id="settings" title="Workspace settings">
-      <p className="muted lead">Rules for new work in this workspace. Each change is saved as a new version with its reason, and every earlier version stays in the history.</p>
+      <p className="muted settings-lead">Rules for new work in this workspace. Each change is saved as a new version with its reason, and every earlier version stays in the history.</p>
       <Loaded load={current} what="settings" onRetry={reload}>
         {(c) => (
           <>

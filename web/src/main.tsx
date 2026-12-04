@@ -12,7 +12,7 @@ import { Alerts, Approvals, NotFound, Orders, Putaway, Receive, StockExplorer, W
 import { Dashboard } from "./dashboard";
 import { PlatformConsole } from "./platform";
 import { PurchaseOrders } from "./purchasing";
-import { Landing, PublicPlans } from "./public";
+import { ContactPage, Landing, PublicPlans } from "./public";
 import { AccountHome, ForgotPassword, Login, MyAccount, Register, ResetPassword, VerifyEmail } from "./identity";
 import { Brand } from "./brand";
 import { Loaded, ScreenBoundary, useLoad } from "./ui";
@@ -172,6 +172,7 @@ function App() {
   if (accountPage) return accountPage();
   // Public surfaces (section 29, SAS-003): the product page, plans and signup do not need a workspace; signup asks for sign-in itself.
   if (location.pathname === "/plans") return <PublicPlans />;
+  if (location.pathname === "/contact") return <ContactPage />;
   if (location.pathname === "/signup") return <Landing />; // the product page with the signup dialog open
   // The platform console is a separate surface with its own authorization (SAS-003); it never shows workspace data.
   if (location.pathname === "/platform") return <PlatformConsole />;
