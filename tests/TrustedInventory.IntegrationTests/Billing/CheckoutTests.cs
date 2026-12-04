@@ -198,6 +198,61 @@ public sealed class CheckoutTests(ApiFixture fx)
             ("t", tenantId)));
     }
 
+    /// <summary>
+    /// DEC-121: the simulator's hosted checkout page can be opened. Declining reports a failed payment and leaves the trial; paying
+    /// sends the browser back to the web app, and the subscription starts only once the verified event is processed (SUI-001).
+    /// </summary>
+    [Fact]
+    [Trait("Requirement", "BIL-003")]
+    [Trait("Requirement", "SUI-001")]
+    public async Task The_simulated_hosted_checkout_page_pays_through_the_verified_webhook_path()
+    {
+        var (owner, _) = await OwnerAsync("co-hosted");
+        var price = await PublishedPriceAsync(2500);
+        await using var conn = await OpenAsync();
+        // The price was linked to the simulator by an earlier process (an API restart): this simulator has never seen it.
+        await ExecAsync(conn, "UPDATE cp.price_version SET provider = 'simulator', provider_price_ref = @r WHERE id = @id",
+            ("r", $"sim_price_{price:N}"), ("id", price));
+        var session = await (await Checkout(owner, Guid.NewGuid(), price, await DigestAsync(owner, price))).ExpectAsync(HttpStatusCode.Created);
+        var id = (string)session["checkoutId"]!;
+        var reference = new Uri((string)session["hostedUrl"]!).Segments[^1];
+        using var browser = fx.Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var page = $"/simulator/billing/checkout/{reference}";
+
+        var shown = await browser.GetAsync(page);
+        Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
+        Assert.Equal("text/html", shown.Content.Headers.ContentType?.MediaType);
+        var html = await shown.Content.ReadAsStringAsync();
+        Assert.Contains("[SIMULATED BILLING]", html, StringComparison.Ordinal);
+        Assert.Contains("XTS 25.00", html, StringComparison.Ordinal);
+        Assert.Contains("form-action 'self'", shown.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/simulator/billing/checkout/sim_cs_unknown")).StatusCode);
+
+        var declined = await browser.PostAsync($"{page}/decline", null);
+        Assert.Equal(HttpStatusCode.Found, declined.StatusCode);
+        Assert.Equal($"{page}?declined=1", declined.Headers.Location?.ToString());
+        await fx.Factory.Services.GetRequiredService<BillingEventJob>().RunOnceAsync(CancellationToken.None);
+        var trial = await (await owner.GetAsync("/api/v1/saas/subscription")).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("Trialing", (string?)trial["state"]);
+
+        var paid = await browser.PostAsync($"{page}/pay", null);
+        Assert.Equal(HttpStatusCode.Found, paid.StatusCode);
+        Assert.Equal(fx.Factory.Services.GetRequiredService<Application.Billing.BillingOptions>().ReturnUrl, paid.Headers.Location?.ToString());
+        await fx.Factory.Services.GetRequiredService<BillingEventJob>().RunOnceAsync(CancellationToken.None);
+        var polled = await (await owner.GetAsync($"/api/v1/saas/checkout/{id}")).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("Completed", (string?)polled["status"]);
+        var active = await (await owner.GetAsync("/api/v1/saas/subscription")).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("Active", (string?)active["state"]);
+        Assert.Contains("already paid", await (await browser.GetAsync(page)).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // The stored hosted link is https, or a page on this machine (the development address of these pages); nothing else (0039).
+        await ExecAsync(conn, "UPDATE cp.checkout_session SET hosted_url = @u WHERE id = @id",
+            ("u", $"http://localhost:8081{page}"), ("id", Guid.Parse(id)));
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(conn, "UPDATE cp.checkout_session SET hosted_url = @u WHERE id = @id",
+            ("u", $"http://billing.example{page}"), ("id", Guid.Parse(id))));
+        Assert.Equal("checkout_session_hosted_url_check", refused.ConstraintName);
+    }
+
     private async Task<(HttpClient Owner, Guid TenantId)> OwnerAsync(string label)
     {
         var tenant = await TenantProvisioning.SignUpAsync(fx, label);

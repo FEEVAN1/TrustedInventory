@@ -105,6 +105,7 @@ api.MapServiceStatusEndpoints(); // GET /service-status: public status and suppo
 api.MapTelemetryIngestion(); // POST /telemetry/readings: device credential only (TEL-001, DEC-077)
 app.MapPlatformEndpoints();   // /platform/v1/*: platform operations console, no tenant context (DEC-037)
 app.MapPlatformBillingEndpoints(); // /platform/v1/plan-versions: plan catalog for platform billing (DEC-062)
+app.MapBillingSimulatorPages(); // /simulator/billing/*: labelled hosted pages of the billing simulator, never in Production (DEC-121)
 
 var tenant = api.MapGroup("").WithMetadata(TenantScopedMetadata.Instance);
 tenant.MapLocationEndpoints();

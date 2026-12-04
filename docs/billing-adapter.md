@@ -133,9 +133,11 @@ Implementation name: `SimulatedBillingProvider`, labelled `[SIMULATED BILLING]` 
 - Signs webhooks with HMAC-SHA256 using `Billing:Simulator:SigningSecret` (required, at least 32 characters; startup fails
   without it) in the header `Simulator-Signature: t=<unix seconds>,v1=<hex>` over `"{t}.{raw body}"`, so the real
   verification path is exercised. `Billing:Simulator:PreviousSigningSecret` is accepted during rotation.
-- Its state lives in memory in the process that hosts it (DEC-063). Hosted checkout and portal links are
-  `https://billing-simulator.invalid/...` URLs that cannot be opened; outcomes are driven through the test console
-  (a browsable console is UI-milestone work). The `Outage` switch and the payment actions below are available now (DEC-064); events are
+- Its state lives in memory in the process that hosts it (DEC-063). Hosted checkout and portal links default to
+  `https://billing-simulator.invalid/...` URLs that cannot be opened; outcomes are driven through the test console. In development
+  `Billing:Simulator:HostedBase` points them at labelled pages served by the API (`/simulator/billing/checkout/{ref}`, never in
+  Production) whose Pay and Decline buttons call the same console and deliver the signed event through the webhook path (DEC-121)
+  The `Outage` switch and the payment actions below are available now (DEC-064); events are
   delivered by posting the signed `SimEvent` to the webhook route.
 - Catalog prices without a provider reference are registered on first checkout as `sim_price_{priceVersionId}`.
 - Test console actions (also callable from integration tests):

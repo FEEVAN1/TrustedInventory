@@ -61,6 +61,11 @@ public static class BillingRegistration
             if (secret.Length < SimulatorSigning.MinLength || previous is { Length: < SimulatorSigning.MinLength })
                 throw new InvalidOperationException($"Billing:Simulator signing secrets need at least {SimulatorSigning.MinLength} characters.");
             services.AddSingleton(new SimulatorSigning(secret, previous));
+            // Development points this at the API's labelled hosted pages (DEC-121); the default cannot be opened.
+            var hosted = (config["Billing:Simulator:HostedBase"] is { Length: > 0 } h ? h : SimulatedBillingProvider.DefaultHostedBase).TrimEnd('/');
+            if (!Uri.TryCreate(hosted, UriKind.Absolute, out var hostedUri) || hostedUri.Scheme is not ("https" or "http"))
+                throw new InvalidOperationException("Billing:Simulator:HostedBase must be an absolute http(s) URL.");
+            services.AddSingleton(new SimulatorOptions(hosted));
             // One simulator per process: the adapter and its test console are the same instance (DEC-063).
             services.AddSingleton<SimulatedBillingProvider>();
             services.AddSingleton<IBillingProvider>(sp => sp.GetRequiredService<SimulatedBillingProvider>());

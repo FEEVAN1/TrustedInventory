@@ -2524,3 +2524,27 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   subscribed to it keep their contracted price until they change plan; new signups, checkouts and plan changes get the new version
   (DEC-118). A draft or superseded source is refused (409 `INVALID_STATE`). Existing subscriptions are never moved to a new price.
 - **Evidence:** `CatalogTests.Changing_a_published_plans_prices_publishes_the_next_version_and_leaves_the_old_one_to_its_subscribers`.
+
+## DEC-121 The billing simulator's hosted checkout page opens in development (S2, BIL-003, SUI-001, DEC-063)
+- **Status:** Adopted (owner report, 3 Dec 2026: "Continue to secure payment" opened `https://billing-simulator.invalid/checkout/...`,
+  which "can't be reached").
+- **Conflict:** DEC-063 made the simulator's hosted pages unopenable addresses and left a browsable console to UI work, so in the
+  web app a checkout could be started but never paid or declined.
+- **Resolution:** `Billing:Simulator:HostedBase` (default `https://billing-simulator.invalid`, absolute http(s)) sets where hosted
+  links point; Compose sets it to the API's `http://localhost:8081/simulator/billing`. There the API serves labelled
+  `[SIMULATED BILLING]` pages, never in Production and only while the simulator is the provider: a checkout page showing the amount and
+  interval with **Pay (simulated)**, **Decline the card (simulated)** and **Cancel and go back**, and a portal page. No card
+  details are asked for and nothing is charged. Paying or declining calls the simulator's test console (`PayCheckout`,
+  `FailCheckout`), and the signed event goes through `WebhookService` exactly as a posted webhook: signature verified, stored in the
+  inbox, applied by the worker. The return to the web app proves nothing; its Payment page still waits for the server (SUI-001). The
+  checkout reference in the address is the only key, as on a real provider's hosted page; pages are outside the API contract (no
+  endpoint names). The simulator keeps checkouts in memory, so an API restart loses open checkouts: the page says so and the user starts
+  again. Content-Security-Policy for these pages: its own stylesheet hash, forms to itself and the return origin only.
+- **Stored link (migration 0039):** `cp.checkout_session.hosted_url` had to be https, which refused the local page (the first try on
+  the Compose stack failed with 500). It is now https, or `http://localhost` / `http://127.0.0.1` with an optional port: a page on the
+  same machine, where no real provider can be. Every other address is still refused.
+- **Prices after a restart:** the catalog keeps a price's simulator reference, but the simulator's memory does not survive a restart,
+  so a new checkout for that price could not be shown or paid ("Checkout not found"). The checkout request now carries the interval
+  with the amount, and the simulator learns an unknown price again from it. Providers that keep their own prices ignore the interval.
+- **Evidence:** `CheckoutTests.The_simulated_hosted_checkout_page_pays_through_the_verified_webhook_path` (pages, verified event path
+  and the stored-link check).

@@ -129,7 +129,7 @@ public sealed class CheckoutService(ICheckoutStore store, IBillingProvider provi
             }
             var session = await provider.CreateCheckoutSessionAsync(
                 new ProviderCheckoutRequest(row.Id, customer, priceRef, expected, row.ExpiresAt, options.ReturnUrl, context.Account.ContactEmail,
-                    new MoneyDto(price.Currency, price.MinorUnits, price.Exponent)), ct);
+                    new MoneyDto(price.Currency, price.MinorUnits, price.Exponent), price.Interval), ct);
             await store.AttachProviderSessionAsync(row.Id, session.SessionRef, session.HostedUrl, ct);
             return Dto(row.Id, session.HostedUrl, row.ExpiresAt, CheckoutStatus.Open, now);
         }

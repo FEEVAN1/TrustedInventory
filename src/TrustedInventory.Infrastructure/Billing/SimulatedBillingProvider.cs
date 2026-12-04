@@ -8,13 +8,15 @@ namespace TrustedInventory.Infrastructure.Billing;
 
 /// <summary>
 /// [SIMULATED BILLING] The only billing provider until the owner chooses one (D09, DEC-039, DEC-063). State lives in memory for
-/// this process; nothing is ever charged. Hosted pages are https://billing-simulator.invalid/... URLs that cannot be opened:
-/// outcomes are driven through the test console methods below.
+/// this process; nothing is ever charged. Hosted pages are under <see cref="SimulatorOptions.HostedBase"/>: by default
+/// https://billing-simulator.invalid/... URLs that cannot be opened (outcomes are driven through the test console methods below); in
+/// development the API serves labelled pages there that drive the same console (DEC-121).
 /// </summary>
-public sealed partial class SimulatedBillingProvider(TimeProvider clock, SimulatorSigning signing, ILogger<SimulatedBillingProvider> log)
-    : IBillingProvider, IBillingWebhooks
+public sealed partial class SimulatedBillingProvider(TimeProvider clock, SimulatorSigning signing, SimulatorOptions options,
+    ILogger<SimulatedBillingProvider> log) : IBillingProvider, IBillingWebhooks
 {
-    public const string HostedBase = "https://billing-simulator.invalid";
+    public const string DefaultHostedBase = "https://billing-simulator.invalid";
+    private string HostedBase => options.HostedBase;
     public static readonly TimeSpan PortalLifetime = TimeSpan.FromMinutes(5);
 
     private readonly ConcurrentDictionary<string, object> _byKey = new(StringComparer.Ordinal);
@@ -37,6 +39,12 @@ public sealed partial class SimulatedBillingProvider(TimeProvider clock, Simulat
 
     public SimCheckout? Checkout(string sessionRef) => _checkouts.GetValueOrDefault(sessionRef);
 
+    /// <summary>What the hosted checkout page shows: the checkout, its price and whether it was already paid (DEC-121).</summary>
+    public (SimCheckout Checkout, SimPrice Price, bool Paid)? HostedCheckout(string sessionRef) =>
+        _checkouts.TryGetValue(sessionRef, out var c) && _prices.TryGetValue(c.PriceRef, out var price)
+            ? (c, price, _checkoutSubscriptions.ContainsKey(sessionRef))
+            : null;
+
     public SimCheckout? CheckoutFor(Guid checkoutSessionId) => _checkouts.Values.FirstOrDefault(c => c.CheckoutSessionId == checkoutSessionId);
 
     // ---- Adapter ----
@@ -55,6 +63,10 @@ public sealed partial class SimulatedBillingProvider(TimeProvider clock, Simulat
     public Task<ProviderCheckout> CreateCheckoutSessionAsync(ProviderCheckoutRequest request, CancellationToken ct) =>
         Once($"checkout:{request.CheckoutSessionId}", () =>
         {
+            // A price registered before this process started (its reference is kept in our catalog) is learned again from the request,
+            // so a restarted simulator can still show and pay the checkout (DEC-121).
+            _prices.TryAdd(request.ProviderPriceRef, new SimPrice(request.ProviderPriceRef, request.Amount.Currency, request.Amount.MinorUnits,
+                (short)request.Amount.Exponent, request.Interval));
             var reference = $"sim_cs_{Guid.NewGuid():N}";
             _checkouts[reference] = new SimCheckout(reference, request.CheckoutSessionId, request.ProviderCustomerId, request.ProviderPriceRef,
                 request.ExpiresAt);
@@ -138,4 +150,7 @@ public sealed partial class SimulatedBillingProvider(TimeProvider clock, Simulat
 }
 
 /// <summary>A simulated hosted checkout; only the console paying it (a signed event) completes our session.</summary>
+/// <summary>Where the simulator's hosted checkout and portal pages live (DEC-121): an absolute http(s) URL without a trailing slash.</summary>
+public sealed record SimulatorOptions(string HostedBase);
+
 public sealed record SimCheckout(string SessionRef, Guid CheckoutSessionId, string CustomerRef, string PriceRef, DateTimeOffset ExpiresAt);

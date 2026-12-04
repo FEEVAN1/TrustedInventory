@@ -27,6 +27,8 @@ x-app-settings: &app-settings
   Billing__ReturnUrl: http://localhost:5173/billing/return
   # Simulator webhook signing secret and inbox payload key (DEC-064); both API and worker need them.
   Billing__Simulator__SigningSecret: ${TI_BILLING_SIM_SECRET:?set in .env}
+  # The simulator's hosted checkout and portal pages, served by the API (DEC-121); the default address cannot be opened.
+  Billing__Simulator__HostedBase: http://localhost:8081/simulator/billing
   Billing__InboxKey: ${TI_INBOX_KEY:?set in .env}
   # Invitation token key (IAM-002); the API and the worker both register the team services.
   Invitations__TokenKey: ${TI_INVITATION_KEY:?set in .env}

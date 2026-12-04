@@ -6,7 +6,7 @@ namespace TrustedInventory.Application.Billing;
 public sealed record ProviderCustomerRequest(Guid BillingAccountId, string LegalName, string Country, string ContactEmail);
 
 public sealed record ProviderCheckoutRequest(Guid CheckoutSessionId, string ProviderCustomerId, string ProviderPriceRef, string AcceptedPreviewDigest,
-    DateTimeOffset ExpiresAt, string ReturnUrl, string CustomerEmail, MoneyDto Amount);
+    DateTimeOffset ExpiresAt, string ReturnUrl, string CustomerEmail, MoneyDto Amount, BillingInterval Interval);
 
 public sealed record ProviderCheckout(string SessionRef, string HostedUrl, DateTimeOffset ExpiresAt);
 
