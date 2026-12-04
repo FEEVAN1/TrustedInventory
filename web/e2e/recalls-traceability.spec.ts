@@ -78,7 +78,7 @@ test("a lot is recalled, its customer contacted, the recall closed with approval
   // Closure is approved only afterwards: its approval is bound to the recall's content, impact included, so an approval given before
   // the disposal is refused as stale (APPROVAL_STALE, IAM-003).
   const openLine = async () => {
-    await page.goto("/#/");
+    await page.goto("/#/stock");
     await page.reload(); // a drilldown left open earlier would otherwise still be on screen
     await page.getByRole("row", { name: new RegExp(`^A-WQ${run}`) }).getByRole("button", { name: "Details" }).click();
     const line = page.locator(".panel", { has: page.getByRole("heading", { name: new RegExp(`in A-WQ${run}`) }) });

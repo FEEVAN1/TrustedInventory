@@ -122,6 +122,7 @@ public static class OperationPolicies
         ["getShipment"] = new("read", "core_inventory", null),
         ["getStockBucket"] = new("read", "core_inventory", null),
         ["getStockMovement"] = new("read", "core_inventory", null),
+        ["getStockSummary"] = new("read", "core_inventory", null),
         ["getStorageProfile"] = new("read", "core_inventory", null),
         ["getSubscription"] = new("billing", null, null),
         ["getTask"] = new("read", "core_inventory", null),

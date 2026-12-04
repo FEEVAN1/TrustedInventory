@@ -76,7 +76,7 @@ test("the start page, the menu and every screen pass the WCAG A and AA rules", a
   }
 
   // States behind an interaction: search picker matches, a stock line's drilldown, an order's work panel and a server refusal.
-  await page.goto("/#/");
+  await page.goto("/#/stock");
   await settled(page);
   await page.getByLabel("Product").fill("SKU");
   await expect(page.getByRole("list", { name: "Product matches" })).toBeVisible();

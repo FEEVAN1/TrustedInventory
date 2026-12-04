@@ -4110,6 +4110,64 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /stock/summary:
+    get:
+      operationId: getStockSummary
+      tags:
+        - Stock
+      summary: Dashboard summary of stock on hand and ledger movement
+      description: >-
+        UI-DASHBOARD (DEC-121): counts of what is in stock now (products, stock lines, lots, quality status, warehouses and lot
+        expiry horizon) and of ledger movements per day over the last 7 to 90 days, with the most active products. Counts only:
+        quantities of different products are never added together; a product's in and out quantities are in its base unit. Covers
+        the warehouses the caller may read. Days are calendar days in `timeZone`.
+      x-permission: stock.read
+      x-access: read
+      x-entitlement: core_inventory
+      x-requirements:
+        - UI-DASHBOARD
+        - STK-004
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - name: warehouseId
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 7
+            maximum: 90
+            default: 30
+          description: Length of the movement window in calendar days, ending today.
+        - name: timeZone
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/IanaTimeZone"
+          description: Time zone that defines the calendar days of the window; UTC when omitted.
+      responses:
+        "200":
+          description: Completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /stock/{id}:
     get:
       operationId: getStockBucket
@@ -18295,6 +18353,167 @@ components:
         - reason
         - reversalOfId
         - unreversedQuantity
+    StockSummary:
+      type: object
+      required: [asOf, days, from, timeZone, warehouseId, totals, quality, warehouses, expiry, movementsByDay, movementTypes, topProducts]
+      description: UI-DASHBOARD (DEC-121). Counts only; never a sum of quantities across products.
+      properties:
+        asOf:
+          $ref: "#/components/schemas/Timestamp"
+        days:
+          type: integer
+          minimum: 7
+          maximum: 90
+        from:
+          $ref: "#/components/schemas/Timestamp"
+          description: Start of the first day of the window (inclusive).
+        timeZone:
+          $ref: "#/components/schemas/IanaTimeZone"
+        warehouseId:
+          anyOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        totals:
+          $ref: "#/components/schemas/StockSummaryTotals"
+        quality:
+          type: array
+          maxItems: 5
+          description: Stock lines on hand per quality status; every status is listed, zero included.
+          items:
+            type: object
+            required: [qualityStatus, lines]
+            properties:
+              qualityStatus:
+                $ref: "#/components/schemas/QualityStatus"
+              lines:
+                type: integer
+                minimum: 0
+        warehouses:
+          type: array
+          maxItems: 500
+          description: Warehouses the caller may read that hold stock, most stock lines first.
+          items:
+            type: object
+            required: [warehouseId, code, name, products, lines]
+            properties:
+              warehouseId:
+                $ref: "#/components/schemas/Uuid"
+              code:
+                $ref: "#/components/schemas/Code"
+              name:
+                type: string
+                maxLength: 200
+              products:
+                type: integer
+                minimum: 0
+              lines:
+                type: integer
+                minimum: 0
+        expiry:
+          type: array
+          maxItems: 5
+          description: >-
+            Lots in stock per expiry band, judged in each warehouse's own time zone (MED-003): Expired, Within30Days,
+            Within90Days, Later and NoExpiry, always in that order.
+          items:
+            type: object
+            required: [band, lots]
+            properties:
+              band:
+                type: string
+                enum: [Expired, Within30Days, Within90Days, Later, NoExpiry]
+              lots:
+                type: integer
+                minimum: 0
+        movementsByDay:
+          type: array
+          maxItems: 90
+          description: >-
+            One entry per calendar day of the window, oldest first, zero days included. Inbound movements add stock (no source),
+            outbound movements remove it (no destination), internal movements move it between locations or statuses.
+          items:
+            type: object
+            required: [date, inbound, outbound, internal]
+            properties:
+              date:
+                $ref: "#/components/schemas/Date"
+              inbound:
+                type: integer
+                minimum: 0
+              outbound:
+                type: integer
+                minimum: 0
+              internal:
+                type: integer
+                minimum: 0
+        movementTypes:
+          type: array
+          maxItems: 16
+          description: Movements in the window per type, most first; types without movements are left out.
+          items:
+            type: object
+            required: [type, movements]
+            properties:
+              type:
+                $ref: "#/components/schemas/MovementType"
+              movements:
+                type: integer
+                minimum: 1
+        topProducts:
+          type: array
+          maxItems: 8
+          description: Up to eight products with the most movements in the window, most first.
+          items:
+            type: object
+            required: [productId, sku, name, unitCode, movements, inQuantity, outQuantity]
+            properties:
+              productId:
+                $ref: "#/components/schemas/Uuid"
+              sku:
+                $ref: "#/components/schemas/Code"
+              name:
+                type: string
+                maxLength: 200
+              unitCode:
+                $ref: "#/components/schemas/Code"
+              movements:
+                type: integer
+                minimum: 1
+              inQuantity:
+                $ref: "#/components/schemas/Quantity"
+                description: Received into stock in the window (inbound movements), in the product's base unit.
+              outQuantity:
+                $ref: "#/components/schemas/Quantity"
+                description: Removed from stock in the window (outbound movements), in the product's base unit.
+    StockSummaryTotals:
+      type: object
+      required: [productsInStock, stockLines, lotsInStock, onHoldLines, reservedLines, expiringLots, expiredLots]
+      properties:
+        productsInStock:
+          type: integer
+          minimum: 0
+        stockLines:
+          type: integer
+          minimum: 0
+          description: Stock buckets with a quantity on hand.
+        lotsInStock:
+          type: integer
+          minimum: 0
+        onHoldLines:
+          type: integer
+          minimum: 0
+          description: Stock lines whose quality status is not Available.
+        reservedLines:
+          type: integer
+          minimum: 0
+          description: Stock lines with a reserved quantity.
+        expiringLots:
+          type: integer
+          minimum: 0
+          description: Lots in stock that expire within 30 days and have not expired.
+        expiredLots:
+          type: integer
+          minimum: 0
     StockMovementPage:
       type: object
       properties:
