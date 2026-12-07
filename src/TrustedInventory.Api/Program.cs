@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http.Json;
 using TrustedInventory.Api.Endpoints;
 using TrustedInventory.Api.Http;
@@ -62,6 +63,20 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(allowedOrigi
 
 var app = builder.Build();
 
+// Behind a hosting proxy that terminates TLS (Railway, DEC-124), the scheme and client address arrive in X-Forwarded-Proto and
+// X-Forwarded-For. Off by default: trusted only where the API is reachable solely through that proxy. Only the last hop (the one the
+// proxy itself appends) is used, so a client cannot choose its own address for rate limits or the webhook address allow-list.
+if (config.GetValue<bool>("Proxy:TrustForwardedHeaders"))
+{
+    var forwarded = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1,
+    };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
 // The request log wraps the exception handler, so a refusal thrown as an exception is logged with the status the caller received (DEC-085).
 app.UseMiddleware<RequestLogScope>();
 app.UseExceptionHandler(e => e.Run(Problems.HandleAsync));

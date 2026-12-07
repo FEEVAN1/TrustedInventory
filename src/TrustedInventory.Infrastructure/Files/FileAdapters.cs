@@ -101,10 +101,19 @@ public sealed class SimulatedAttachmentScanner : IAttachmentScanner
 
 public static class FileRegistration
 {
-    /// <summary>Object store, download links and scanner. Both settings are required (fail closed, section 18).</summary>
+    /// <summary>
+    /// Object store, download links and scanner. <c>Storage:Provider</c> is <c>file</c> (the simulated folder store, the default) or
+    /// <c>s3</c> (an S3-compatible bucket, DEC-124); every setting the chosen store needs is required (fail closed, section 18).
+    /// </summary>
     public static IServiceCollection AddFileInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<IObjectStore>(new SimulatedFileObjectStore(DependencyInjection.Required(configuration, "Storage:Directory")));
+        var provider = configuration["Storage:Provider"] ?? "file";
+        if (provider == "s3")
+            services.AddSingleton<IObjectStore>(new S3ObjectStore(S3ObjectStore.Options(configuration)));
+        else if (provider == "file")
+            services.AddSingleton<IObjectStore>(new SimulatedFileObjectStore(DependencyInjection.Required(configuration, "Storage:Directory")));
+        else
+            throw new InvalidOperationException($"Storage:Provider must be 'file' or 's3', not '{provider}'.");
         services.AddSingleton<IDownloadLinks>(new HmacDownloadLinks(Convert.FromBase64String(DependencyInjection.Required(configuration, "Storage:LinkKey"))));
         services.AddSingleton<IAttachmentScanner, SimulatedAttachmentScanner>();
         services.AddSingleton<TrustedInventory.Application.Billing.IInvoiceDocuments, PdfInvoiceDocuments>();

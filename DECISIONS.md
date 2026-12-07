@@ -2578,3 +2578,31 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   (ENT-001) keeps every commercial term of a referenced price immutable; linking a price to a provider no longer touches the price row.
   The subscription keeps its single provider subscription reference: a workspace's subscription lives at one provider at a time.
 - **Evidence:** `BillingSchemaTests` (references append-only and unique), `PaystackTests.A_workspace_and_price_first_billed_through_the_simulator_get_their_own_Paystack_references`.
+
+## DEC-124 Staging on Railway: S3-compatible storage, a trusted proxy, Resend over HTTPS and per-service images (M6, SOP-004, D06)
+- **Status:** Adopted for staging (owner decision, 7 Dec 2026: "the platform will be deployed to Railway"; S3-compatible storage
+  approved for staging). Production storage, backups and retention locking stay open under D06.
+- **Conflict:** the stack assumed one Docker host. On Railway (1) a volume attaches to one service, so the API and worker cannot share
+  the simulated object folder, and a volume is owned by root while the images run as a non-root user; (2) TLS ends at Railway's proxy,
+  so without the forwarded scheme and address the API would see plain HTTP (identity refuses it outside Development) and rate limits
+  and the Paystack address allow-list would see the proxy, not the caller; (3) the web app had the API origin built in as
+  `localhost:8081`, in its code and its content security policy; (4) Railway builds one Dockerfile per service without build targets;
+  (5) Railway blocks outbound SMTP below the Pro plan.
+- **Resolution:**
+  - `Storage:Provider = s3` selects an S3-compatible bucket (`Storage:S3:ServiceUrl`, `Bucket`, `AccessKey`, `SecretKey`, `Region`),
+    with the same key rules as the file store (tenant id first, safe segments, TEN-005) and tenant-prefix deletion (LFC-004). With it,
+    the worker keeps audit checkpoint copies in a second bucket (`Audit:RetentionS3`, which names its bucket and any credentials that differ), written once per tenant and day like the
+    simulated folder; this is still not retention-locked storage (AUD-003, D06). The folder stores remain the default for Compose.
+  - `Proxy:TrustForwardedHeaders` (off by default) applies `X-Forwarded-Proto` and `X-Forwarded-For`, using only the last hop (the one
+    the proxy appends), so a caller cannot choose its own address. Turn it on only where the API is reachable solely through the proxy.
+  - `Identity:Mail:Transport = resend-api` sends identity email through Resend's HTTPS API with `Identity:Mail:ApiKey`; failures are
+    retried by the outbox like SMTP failures, and the response body is never logged. SMTP stays the default.
+  - The web image takes `VITE_API_URL` at build and renders its nginx configuration at start (`PORT`, `API_ORIGIN`), so the content
+    security policy names the deployed API only.
+  - `deploy/railway/{api,worker,migrator}.Dockerfile`: one image per service, same pinned bases, locked restore and non-root user; the
+    API listens on `PORT`; the migrator runs bootstrap (idempotent), migrations and the fixture plan catalog, then exits.
+  - Staging runs as `ASPNETCORE_ENVIRONMENT=Staging`: no synthetic users or development password (refused outside Development),
+    HTTPS-only cookies and transport, new secrets of its own, Paystack test mode only.
+- **Evidence:** `S3StorageTests` (against Adobe S3Mock), `ResendApiMailTransportTests`, and the proxy cases in
+  `PaystackTests.Paystack_webhooks_must_carry_an_HMAC_SHA512_of_the_exact_body_and_may_be_limited_to_Paystack_addresses`; the web image
+  checked with a staging origin. Runbook: `docs/railway-staging.md`.

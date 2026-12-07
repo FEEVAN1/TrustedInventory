@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Net.Mail;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
@@ -19,9 +20,18 @@ public static class EmailKinds
 /// <summary>A rendered identity email.</summary>
 public sealed record IdentityMailContent(string Subject, string Text, string Html);
 
-/// <summary>SMTP settings (configuration <c>Identity:Mail</c>): Mailpit in development, Resend by opt-in (DEC-111).</summary>
+/// <summary>
+/// Mail settings (configuration <c>Identity:Mail</c>): SMTP to Mailpit in development or to Resend by opt-in (DEC-111), or Resend's
+/// HTTPS API (<c>Transport = resend-api</c>, DEC-124) where the host blocks outbound SMTP.
+/// </summary>
 public sealed class IdentityMailOptions
 {
+    /// <summary><c>smtp</c> (default) or <c>resend-api</c>.</summary>
+    public string Transport { get; set; } = "smtp";
+
+    /// <summary>Resend API key, for <c>resend-api</c> only; from the secret store, never in a file.</summary>
+    public string? ApiKey { get; set; }
+    public string ApiUrl { get; set; } = "https://api.resend.com/";
     public string Host { get; set; } = "";
     public int Port { get; set; } = 25;
 
@@ -60,6 +70,32 @@ public sealed class SmtpIdentityMailTransport(IdentityMailOptions options) : IId
         if (options.UserName is { Length: > 0 } user)
             client.Credentials = new NetworkCredential(user, options.Password);
         await client.SendMailAsync(message, ct);
+    }
+}
+
+/// <summary>
+/// Resend's HTTPS API (POST /emails with the API key as a bearer token), for hosts that block outbound SMTP (DEC-124). A refused or
+/// failed request throws, so the outbox retries it with the same back-off as SMTP; the response body is never logged.
+/// </summary>
+public sealed class ResendApiMailTransport(HttpClient http, IdentityMailOptions options) : IIdentityMailTransport
+{
+    public async Task SendAsync(string to, IdentityMailContent content, CancellationToken ct)
+    {
+        var body = new Dictionary<string, object>
+        {
+            ["from"] = new MailAddress(options.FromAddress, options.FromName).ToString(),
+            ["to"] = new[] { new MailAddress(to).Address },
+            ["subject"] = content.Subject,
+            ["text"] = content.Text,
+            ["html"] = content.Html,
+        };
+        if (options.ReplyTo is { Length: > 0 } replyTo)
+            body["reply_to"] = replyTo;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "emails") { Content = JsonContent.Create(body) };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", options.ApiKey);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"Resend API refused the message ({(int)response.StatusCode})", null, response.StatusCode);
     }
 }
 
@@ -153,7 +189,8 @@ public sealed class IdentityMailer(IServiceScopeFactory scopes, IIdentityMailTra
                 email.LastError = null;
                 sent++;
             }
-            catch (Exception e) when (e is SmtpException or IOException or InvalidOperationException or FormatException)
+            catch (Exception e) when (e is SmtpException or IOException or InvalidOperationException or FormatException or HttpRequestException
+                                          || (e is TaskCanceledException && !ct.IsCancellationRequested))
             {
                 email.Attempts++;
                 email.NextAttemptAt = now + TimeSpan.FromMinutes(Math.Min(60, Math.Pow(2, email.Attempts - 1)));
