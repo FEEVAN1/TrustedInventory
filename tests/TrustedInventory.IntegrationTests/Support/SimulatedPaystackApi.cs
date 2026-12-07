@@ -130,6 +130,7 @@ public sealed class SimulatedPaystackApi(string secretKey) : HttpMessageHandler
                 ("POST", ["plan"]) => Ok(CreatePlan(body!)),
                 ("GET", ["plan", var code]) => Found(_plans.GetValueOrDefault(code)),
                 ("POST", ["transaction", "initialize"]) => Initialize(body!),
+                ("GET", ["transaction", "verify", var reference]) => Verify(reference),
                 ("GET", ["subscription"]) => Ok(new JsonArray(_subscriptions.Values
                     .Where(s => (long)s["customer"]!["id"]! == long.Parse(query["customer"]!, CultureInfo.InvariantCulture))
                     .Where(s => query["plan"] is null || (long)s["plan"]!["id"]! == long.Parse(query["plan"]!, CultureInfo.InvariantCulture))
@@ -187,6 +188,27 @@ public sealed class SimulatedPaystackApi(string secretKey) : HttpMessageHandler
             ["created_at"] = Iso(DateTimeOffset.UtcNow), ["callback_url"] = body["callback_url"]!.DeepClone(),
         };
         return Ok(new JsonObject { ["authorization_url"] = $"https://checkout.paystack-simulated.invalid/{access}", ["access_code"] = access, ["reference"] = reference });
+    }
+
+    /// <summary>
+    /// GET /transaction/verify/{reference} as Paystack answers it: the transaction with its current status, the plan named by its code and
+    /// the plan object under plan_object (the webhook nests it under plan instead). An unknown reference is refused with 400.
+    /// </summary>
+    private HttpResponseMessage Verify(string reference)
+    {
+        if (!_transactions.TryGetValue(reference, out var tx))
+            return Reply(HttpStatusCode.BadRequest, false, "Transaction reference not found", null);
+        var plan = _plans[(string)tx["plan"]!];
+        var customer = _customers.Values.Single(c => (string?)c["email"] == (string?)tx["email"]);
+        return Ok(new JsonObject
+        {
+            ["id"] = (long)tx["id"]!, ["reference"] = reference, ["amount"] = (long)tx["amount"]!, ["currency"] = "NGN", ["status"] = tx["status"]!.DeepClone(),
+            ["gateway_response"] = (string?)tx["status"] == "success" ? "Successful" : "The transaction was not completed",
+            ["paid_at"] = tx["paid_at"]?.DeepClone(), ["created_at"] = tx["created_at"]!.DeepClone(), ["customer"] = Customer(customer),
+            ["plan"] = plan["plan_code"]!.DeepClone(),
+            ["plan_object"] = new JsonObject { ["plan_code"] = plan["plan_code"]!.DeepClone(), ["name"] = plan["name"]!.DeepClone() },
+            ["metadata"] = tx["metadata"]!.DeepClone(),
+        });
     }
 
     private JsonObject CreateSubscription(JsonObject body)

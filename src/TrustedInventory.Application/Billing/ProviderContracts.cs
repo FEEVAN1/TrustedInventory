@@ -69,4 +69,10 @@ public interface IBillingProvider
 
     /// <summary>The authoritative current subscription, or null when the provider does not know it. Read-only.</summary>
     Task<ProviderSubscriptionState?> FetchSubscriptionAsync(string providerSubscriptionRef, CancellationToken ct);
+
+    /// <summary>
+    /// The provider's own record of a hosted checkout's payment, as the body of the event its webhook would deliver (same event id), when the
+    /// provider reports the checkout paid; null while it is not paid or not known. Read-only, from the authenticated API (DEC-122).
+    /// </summary>
+    Task<byte[]?> FetchCheckoutPaymentAsync(string providerSessionRef, CancellationToken ct);
 }

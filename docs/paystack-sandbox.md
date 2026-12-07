@@ -17,7 +17,8 @@ refuses it, and `Billing__LiveCheckoutEnabled` must stay `false`.
    Leave `TI_BILLING_SIM_SECRET` and `TI_INBOX_KEY` set as before.
 3. Give one synthetic user the platform billing role: set `Platform__BillingSubjects__0` (API service in
    `docker-compose.yml`) to that user's subject. Use a different user from `platform-admin` (SOD-8).
-4. Start the stack (`docker compose up -d`) and expose the API publicly with a tunnel of your choice to port 8081.
+4. Start the stack (`docker compose up -d`). Steps 1-5 below work without a tunnel: on return from Paystack the app asks Paystack to
+   verify the payment (DEC-122). For the webhook steps (6, 7, 10, 12) expose the API publicly with a tunnel of your choice to port 8081.
 5. In *Settings → API Keys & Webhooks* (test mode) set the **Webhook URL** to
    `https://<your-tunnel>/api/v1/webhooks/billing/paystack`.
 6. Optional: set `Billing__Paystack__WebhookSourceIps` to Paystack's published webhook addresses to check the allowlist; leave
@@ -33,7 +34,7 @@ Use the web app or HTTP calls with the synthetic users. Record each result in th
 | 2 | Sign up a new workspace (trial) as a synthetic owner | `Trialing` | ONB, BIL-003 |
 | 3 | Preview checkout for the NGN price, then create the checkout | `hostedUrl` on `checkout.paystack.com`; the Paystack dashboard shows the plan and customer | BIL-002, BIL-003 |
 | 4 | Open the hosted page and **close it without paying**; poll `GET /saas/checkout/{id}` and `GET /saas/subscription` | Session `Open`, subscription `Trialing` | AT-BIL-01 |
-| 5 | Create a new checkout and **pay with a Paystack test card** (from Paystack's current test-card list) | Within a minute: subscription `Active`, `periodEnd` = Paystack's next payment date, one paid NGN invoice | AT-BIL-01, BIL-001 |
+| 5 | Create a new checkout and **pay with a Paystack test card** (from Paystack's current test-card list) | Within a minute of returning to the app (with or without a webhook): subscription `Active`, `periodEnd` = Paystack's next payment date, one paid NGN invoice | AT-BIL-01, BIL-001 |
 | 6 | In the dashboard, **resend** the `charge.success` webhook | 200 `duplicate: true`; still one activation in the audit trail | AT-BIL-01, BIL-004 |
 | 7 | Send a request to the webhook URL with a wrong `x-paystack-signature` | 401; nothing in `listWebhookEvents` | AT-BIL-02 |
 | 8 | Open the billing portal (`POST /saas/billing-portal`) | A Paystack manage-subscription link | BIL-002 |

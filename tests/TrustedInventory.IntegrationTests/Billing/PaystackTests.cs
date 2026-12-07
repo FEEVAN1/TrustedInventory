@@ -235,6 +235,54 @@ public sealed class PaystackTests(ApiFixture fx) : IDisposable
         return new Arranged(Client(tenant.Admin, tenant.TenantId), tenant.TenantId);
     }
 
+    /// <summary>
+    /// DEC-122: without any webhook, the return page's confirm asks Paystack (verify transaction) and the paid charge is applied by the same
+    /// processor; the webhook arriving later is a duplicate. Before payment, confirm stores nothing.
+    /// </summary>
+    [Fact]
+    [Trait("Requirement", "AT-BIL-01")]
+    [Trait("Requirement", "BIL-004")]
+    [Trait("Requirement", "SUI-001")]
+    public async Task Returning_from_Paystack_confirms_a_paid_checkout_through_verify_without_a_webhook()
+    {
+        var t = await TenantAsync("ps-return");
+        var price = await NgnPriceAsync(500000, Core, 10);
+        var digest = (string)(await (await t.Owner.PostJsonAsync("/api/v1/saas/checkout/preview", new { priceVersionId = price })).ExpectAsync(HttpStatusCode.OK))["previewDigest"]!;
+        var session = await CheckoutAsync(t, price, digest);
+        var id = (string)session["checkoutId"]!;
+        var reference = "ti-cs-" + Guid.Parse(id).ToString("N");
+        const string Inbox = "SELECT {0} FROM cp.webhook_inbox WHERE provider = 'paystack' AND payload_redacted->>'checkoutSession' = @r";
+
+        // Not paid yet (the page was opened and closed): Paystack says so and nothing is stored.
+        var open = await (await t.Owner.PostAsync($"/api/v1/saas/checkout/{id}/confirm", null)).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("Open", (string?)open["status"]);
+        Assert.Null(await ScalarAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, Inbox, "received_via"), null, ("r", reference)));
+        Assert.Contains(_api.Calls, c => c.Contains($"transaction/verify/{reference}", StringComparison.Ordinal));
+
+        // Paid on Paystack, webhook never delivered: confirm stores Paystack's own record and the worker applies it.
+        var webhook = _api.Pay(reference);
+        Assert.Equal("Open", (string?)(await (await t.Owner.PostAsync($"/api/v1/saas/checkout/{id}/confirm", null)).ExpectAsync(HttpStatusCode.OK))["status"]);
+        Assert.Equal("CheckoutReturn", (string?)await ScalarAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, Inbox, "received_via"), null,
+            ("r", reference)));
+        await ProcessAsync();
+        Assert.Equal("Completed", (string?)(await (await t.Owner.GetAsync($"/api/v1/saas/checkout/{id}")).ExpectAsync(HttpStatusCode.OK))["status"]);
+        var sub = await SubscriptionAsync(t);
+        Assert.Equal("Active", (string?)sub["state"]);
+        var paystackSub = _api.SubscriptionsOf((string)(await ScalarAsync("SELECT provider_customer_id FROM cp.billing_account WHERE tenant_id = @t", t.TenantId))!).Single();
+        Assert.Equal((string?)paystackSub["subscription_code"], (string?)await ScalarAsync("SELECT provider_subscription_ref FROM cp.subscription WHERE tenant_id = @t", t.TenantId));
+        var invoice = (await (await t.Owner.GetAsync("/api/v1/saas/invoices")).ExpectAsync(HttpStatusCode.OK))["items"]![0]!;
+        Assert.Equal(["Paid", "NGN", "500000"], new[] { (string)invoice["status"]!, (string)invoice["total"]!["currency"]!, invoice["total"]!["minorUnits"]!.ToString() });
+
+        // The webhook that arrives afterwards is the same event: a duplicate, still one invoice.
+        Assert.True((bool)(await (await DeliverAsync(webhook)).ExpectAsync(HttpStatusCode.OK))["duplicate"]!);
+        await ProcessAsync();
+        Assert.Equal(1L, await CountAsync("SELECT count(*) FROM cp.invoice WHERE tenant_id = @t", t.TenantId));
+        // Once completed, confirm no longer asks Paystack.
+        var calls = _api.Calls.Count;
+        Assert.Equal("Completed", (string?)(await (await t.Owner.PostAsync($"/api/v1/saas/checkout/{id}/confirm", null)).ExpectAsync(HttpStatusCode.OK))["status"]);
+        Assert.Equal(calls, _api.Calls.Count);
+    }
+
     private async Task<Arranged> ActiveAsync(string label, string[] features, long limitEach)
     {
         var t = await TenantAsync(label);

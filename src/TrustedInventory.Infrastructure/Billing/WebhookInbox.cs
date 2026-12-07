@@ -65,6 +65,8 @@ public sealed class WebhookInbox(ControlDataSource control, IBillingWebhooks web
     /// </summary>
     public Task<bool> StoreFetchedAsync(string provider, byte[] rawBody, CancellationToken ct) => InsertAsync(provider, rawBody, "Reconciliation", ct);
 
+    public Task<bool> StoreCheckoutReturnAsync(string provider, byte[] rawBody, CancellationToken ct) => InsertAsync(provider, rawBody, "CheckoutReturn", ct);
+
     private async Task<bool> InsertAsync(string provider, byte[] rawBody, string via, CancellationToken ct)
     {
         var parsed = webhooks.Parse(rawBody);

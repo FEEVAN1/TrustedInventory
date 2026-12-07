@@ -460,7 +460,7 @@ acceptance happens before the invitee is a member, so `ti_control` reads (not cr
 | entitlement_snapshot | Features + limits in force | Exactly one `is_current` per tenant; `(tenant_id, entitlement_version)` unique | SELECT own |
 | invoice | Provider invoice snapshot; `lines` hold `{description, quantity, unitAmount, discount, tax, subtotal, total}` in minor units; `issued_at` (0017) | `(provider, provider_invoice_ref)` unique; `total = subtotal − discount + tax`; Paid ⇔ paid_at | SELECT own |
 | payment | Payment and refund records | `(provider, provider_payment_ref)` unique; refunds reference the original | SELECT own |
-| webhook_inbox | Verified provider events, from webhooks or the reconciliation catch-up (`received_via`, 0020) | `(provider, event_id)` unique; encrypted payload, redacted summary; `failure_code` (0017) | none |
+| webhook_inbox | Verified provider events, from webhooks, the reconciliation catch-up or a checkout-return lookup (`received_via`: Webhook, Reconciliation, CheckoutReturn; 0020, 0039) | `(provider, event_id)` unique; encrypted payload, redacted summary; `failure_code` (0017) | none |
 | billing_task | Operator tasks: reconciliation differences, unknown references, disputes, refunds, chargebacks (0017) | `dedupe_key` unique (one task per cause); Resolved needs resolved_at, resolved_by and resolution | none |
 | billing_sync_state | Reconciliation cursor per provider (0017) | provider is the key | none |
 | catalog_event | Who created, priced, published or renamed a plan version and why (0017; `PlanVersionRenamed` with the old and new name since 0038) | Append-only (trigger); a price event names its price | none |

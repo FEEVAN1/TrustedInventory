@@ -197,8 +197,10 @@ function Plans({ subscription, onChanged }: { subscription: Subscription; onChan
 }
 
 /**
- * Where the payment page sends the browser back (Billing:ReturnUrl). It shows Pending until the server has verified the payment through
- * the provider's signed event, polling the bounded checkout status; it never treats the return itself as payment (SUI-001).
+ * Where the payment page sends the browser back (Billing:ReturnUrl). It shows Pending until the server has verified the payment, polling
+ * the bounded checkout status; it never treats the return itself as payment (SUI-001). While waiting it asks the server to look the
+ * payment up at the provider (confirmCheckout, DEC-122) on the first polls and then now and then, so a payment completes even when the
+ * provider's webhook cannot reach the server; the server, not this page, decides.
  */
 export function CheckoutReturn() {
   let id: string | null = null;
@@ -208,11 +210,16 @@ export function CheckoutReturn() {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const limit = 20;
-  const poll = useCallback(async () => {
+  const poll = useCallback(async (n: number) => {
     if (!id) return;
     try {
-      // Polled every few seconds and shown in place below, so no modal loader (DEC-112).
-      const [c, s] = await Promise.all([request<Checkout>(`/saas/checkout/${id}`, { background: true }), request<Subscription>("/saas/subscription", { background: true })]);
+      // Polled every few seconds and shown in place below, so no modal loader (DEC-112). The first polls and every fourth one ask the
+      // server to confirm with the provider; the others only read the status.
+      const confirm = n < 3 || n % 4 === 0;
+      const checkoutCall = confirm
+        ? request<Checkout>(`/saas/checkout/${id}/confirm`, { method: "POST", background: true })
+        : request<Checkout>(`/saas/checkout/${id}`, { background: true });
+      const [c, s] = await Promise.all([checkoutCall, request<Subscription>("/saas/subscription", { background: true })]);
       setCheckout(c);
       setSub(s);
       setFailure(null);
@@ -223,7 +230,7 @@ export function CheckoutReturn() {
   const settled = checkout?.status === "Completed" && (sub?.state === "Active" || sub?.state === "Trialing");
   useEffect(() => {
     if (!id || settled || attempt >= limit) return;
-    const timer = window.setTimeout(() => { void poll().then(() => setAttempt((a) => a + 1)); }, attempt === 0 ? 0 : 3000);
+    const timer = window.setTimeout(() => { void poll(attempt).then(() => setAttempt((a) => a + 1)); }, attempt === 0 ? 0 : 3000);
     return () => window.clearTimeout(timer);
   }, [id, attempt, settled, poll]);
   return (

@@ -181,6 +181,51 @@ public sealed class CheckoutTests(ApiFixture fx)
         await (await owner.PostJsonAsync("/api/v1/saas/checkout/preview", new { priceVersionId = price })).ExpectProblemAsync(HttpStatusCode.Conflict, "INVALID_STATE");
     }
 
+    /// <summary>
+    /// DEC-122: the return page's confirm asks the provider. Unpaid, nothing is stored; paid but never delivered, the provider's own event
+    /// goes into the inbox (CheckoutReturn) and the worker completes the session; the webhook arriving later is the same event.
+    /// </summary>
+    [Fact]
+    [Trait("Requirement", "AT-BIL-01")]
+    [Trait("Requirement", "BIL-004")]
+    [Trait("Requirement", "SUI-001")]
+    public async Task Confirming_on_return_records_the_providers_paid_event_once_and_never_a_browser_claim()
+    {
+        var (owner, tenantId) = await OwnerAsync("co-confirm");
+        var price = await PublishedPriceAsync(2500);
+        var session = await (await Checkout(owner, Guid.NewGuid(), price, await DigestAsync(owner, price))).ExpectAsync(HttpStatusCode.Created);
+        var id = Guid.Parse((string)session["checkoutId"]!);
+        var reference = Simulator.CheckoutFor(id)!.SessionRef;
+        await using var conn = await OpenAsync();
+        const string Stored = "SELECT count(*) FROM cp.webhook_inbox WHERE provider = 'simulator' AND payload_redacted->>'checkoutSession' = @r";
+
+        var unpaid = await (await owner.PostAsync($"/api/v1/saas/checkout/{id}/confirm", null)).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("Open", (string?)unpaid["status"]);
+        Assert.Equal(0L, await ScalarAsync<long>(conn, Stored, ("r", reference)));
+
+        var paid = Simulator.PayCheckout(id); // paid at the provider; the webhook is never sent
+        await (await owner.PostAsync($"/api/v1/saas/checkout/{id}/confirm", null)).ExpectAsync(HttpStatusCode.OK);
+        await (await owner.PostAsync($"/api/v1/saas/checkout/{id}/confirm", null)).ExpectAsync(HttpStatusCode.OK); // repeating stores nothing new
+        Assert.Equal(1L, await ScalarAsync<long>(conn, Stored, ("r", reference)));
+        Assert.Equal("CheckoutReturn", await ScalarAsync<string>(conn, Stored.Replace("count(*)", "received_via", StringComparison.Ordinal), ("r", reference)));
+        Assert.Equal("Trialing", (string?)(await (await owner.GetAsync("/api/v1/saas/subscription")).ExpectAsync(HttpStatusCode.OK))["state"]);
+
+        await fx.Factory.Services.GetRequiredService<BillingEventJob>().RunOnceAsync(CancellationToken.None);
+        Assert.Equal("Completed", (string?)(await (await owner.GetAsync($"/api/v1/saas/checkout/{id}")).ExpectAsync(HttpStatusCode.OK))["status"]);
+        Assert.Equal("Active", (string?)(await (await owner.GetAsync("/api/v1/saas/subscription")).ExpectAsync(HttpStatusCode.OK))["state"]);
+
+        // The webhook carrying the same event is a duplicate; one activation in the audit trail.
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/webhooks/billing/simulator") { Content = new ByteArrayContent(paid.Body) };
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        request.Headers.TryAddWithoutValidation(SimulatedBillingProvider.SignatureHeader, paid.Signature);
+        Assert.True((bool)(await (await fx.Anonymous().SendAsync(request)).ExpectAsync(HttpStatusCode.OK))["duplicate"]!);
+        Assert.Equal(1L, await ScalarAsync<long>(conn, "SELECT count(*) FROM cp.invoice WHERE tenant_id = @t", ("t", tenantId)));
+
+        // Another workspace cannot confirm this checkout.
+        var (other, _) = await OwnerAsync("co-confirm-other");
+        await (await other.PostAsync($"/api/v1/saas/checkout/{id}/confirm", null)).ExpectProblemAsync(HttpStatusCode.NotFound, "NOT_FOUND");
+    }
+
     [Fact]
     [Trait("Requirement", "BIL-002")]
     public async Task The_billing_portal_is_a_short_lived_provider_link_and_is_audited()

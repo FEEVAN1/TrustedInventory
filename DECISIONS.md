@@ -2543,3 +2543,22 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   decides stock, eligibility or access.
 - **Evidence:** `StockSummaryTests` (counts, units, windows, time zones, warehouse filter, validation); AT-UI-21 at handheld and
   desktop widths.
+
+## DEC-122 A returning customer's payment is confirmed by asking the provider (S2, SUI-001, BIL-004, AT-BIL-01)
+- **Status:** Adopted (owner request, 6 Dec 2026: "start with confirming Paystack payments on return"; local development runs against
+  Paystack test mode without webhooks).
+- **Conflict:** a payment completed only when the provider's signed webhook reached the API (DEC-064). Where Paystack cannot reach the
+  server (a developer machine, a blocked or delayed webhook), a paid customer stayed on "Pending" and in trial until reconciliation, and
+  Paystack offers no event list to catch up from (DEC-068). The return to the app must still never count as proof of payment (SUI-001).
+- **Resolution:** a new operation `confirmCheckout` (`POST /saas/checkout/{id}/confirm`, `billing.manage`) that the return page calls on
+  its first polls and then every fourth. For an open session of the caller's tenant, created with the configured provider, the server
+  calls the adapter's new read-only `FetchCheckoutPayment` with the session's own reference: Paystack `GET /transaction/verify/{reference}`
+  with the secret key (only a `success` status for that exact reference counts), the simulator its event log. The record is stored in the
+  webhook inbox as the body of the event its webhook would carry, with the same event id (`charge.success:{transaction id}`), marked
+  `received_via = CheckoutReturn` (migration 0039). The same worker parses and applies it with every existing check (ownership from our
+  records, amounts, the Paystack subscription fetched for the period end); whichever of the lookup and the webhook arrives first is
+  applied and the other is a duplicate. The browser sends nothing but the session id; another tenant's id is 404. Provider failures are
+  503 and change nothing. Renewals, failed payments, cancellations and disputes still arrive only by webhook.
+- **Evidence:** `CheckoutTests.Confirming_on_return_records_the_providers_paid_event_once_and_never_a_browser_claim` (simulator) and
+  `PaystackTests.Returning_from_Paystack_confirms_a_paid_checkout_through_verify_without_a_webhook` (Paystack API double, including
+  verify's `plan_object` shape and an unpaid lookup storing nothing).

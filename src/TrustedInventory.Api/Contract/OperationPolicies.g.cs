@@ -34,6 +34,7 @@ public static class OperationPolicies
         ["changeSubscription"] = new("billing", null, null),
         ["closeRecall"] = new("safety", null, null),
         ["completeTask"] = new("routine-write", "core_inventory", null),
+        ["confirmCheckout"] = new("billing", null, null),
         ["confirmEmail"] = new("none", null, null),
         ["confirmOutboundOrder"] = new("routine-write", "core_inventory", null),
         ["confirmPick"] = new("routine-write", "core_inventory", null),

@@ -9072,6 +9072,50 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /saas/checkout/{id}/confirm:
+    post:
+      operationId: confirmCheckout
+      tags:
+        - Billing
+      summary: Ask the provider whether the checkout was paid
+      description: >-
+        DEC-122 (SUI-001, BIL-004, AT-BIL-01): called by the checkout return page. The server asks the billing provider's
+        authenticated API about this checkout (Paystack: verify transaction). When the provider reports it paid, its own payment
+        record is stored in the webhook inbox under the same event id its webhook would carry (received via CheckoutReturn), so it is
+        processed once, by the same worker, whichever arrives first. Nothing the browser sends is evidence of payment; the response is
+        the checkout as getCheckout returns it, and the status changes only when the worker has applied the event. Safe to repeat.
+      x-permission: billing.manage
+      x-access: billing
+      x-requirements:
+        - SUI-001
+        - BIL-004
+        - AT-BIL-01
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/TenantId"
+      responses:
+        "200":
+          description: Completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /saas/subscription/change/preview:
     post:
       operationId: previewSubscriptionChange
