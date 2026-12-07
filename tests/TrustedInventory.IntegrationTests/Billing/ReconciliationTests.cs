@@ -233,7 +233,7 @@ public sealed class ReconciliationTests(ApiFixture fx)
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         var session = await (await owner.SendAsync(request)).ExpectAsync(HttpStatusCode.Created);
         await DeliverAndProcessAsync(Simulator.PayCheckout(Guid.Parse((string)session["checkoutId"]!)));
-        var customer = (string)(await ScalarAsync("SELECT provider_customer_id FROM cp.billing_account WHERE tenant_id = @t", tenant.TenantId))!;
+        var customer = (string)(await ScalarAsync("SELECT provider_customer_id FROM cp.provider_customer WHERE tenant_id = @t", tenant.TenantId))!;
         var subscription = (string)(await ScalarAsync("SELECT provider_subscription_ref FROM cp.subscription WHERE tenant_id = @t", tenant.TenantId))!;
         return new Arranged(owner, tenant.TenantId, customer, subscription);
     }

@@ -13,6 +13,8 @@ public sealed class BillingSchemaTests(ApiFixture fx)
     [InlineData("cp.billing_sync_state")]
     [InlineData("cp.catalog_event")]
     [InlineData("cp.webhook_inbox")]
+    [InlineData("cp.provider_customer")]
+    [InlineData("cp.provider_price")]
     public async Task Tenant_requests_cannot_read_operator_billing_tables(string table)
     {
         await using var conn = new NpgsqlConnection(fx.AppConnection);
@@ -50,7 +52,7 @@ public sealed class BillingSchemaTests(ApiFixture fx)
     [Fact]
     [Trait("Requirement", "ENT-001")]
     [Trait("Requirement", "BIL-001")]
-    public async Task A_referenced_price_can_be_linked_to_the_provider_once_and_never_changed()
+    public async Task A_referenced_price_keeps_its_terms_and_gets_one_unchangeable_reference_per_provider()
     {
         await using var conn = new NpgsqlConnection(fx.ControlConnection);
         await conn.OpenAsync();
@@ -63,12 +65,48 @@ public sealed class BillingSchemaTests(ApiFixture fx)
             var ex = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(conn, $"UPDATE cp.price_version SET {change} WHERE id = @p", ("p", price)));
             Assert.Equal(PostgresErrorCodes.IntegrityConstraintViolation, ex.SqlState);
         }
-        Assert.Equal(1, await ExecAsync(conn,
-            "UPDATE cp.price_version SET provider = 'simulator', provider_price_ref = @r WHERE id = @p AND provider_price_ref IS NULL",
-            ("p", price), ("r", "sim_price_" + price.ToString("N"))));
+        // Linking to a provider adds a row and leaves the price untouched (DEC-123): one row per provider, never changed or removed.
+        var first = "t" + Guid.NewGuid().ToString("N")[..12];
+        var second = "t" + Guid.NewGuid().ToString("N")[..12];
+        const string link = "INSERT INTO cp.provider_price (price_version_id, provider, provider_price_ref) VALUES (@p, @v, @r)";
+        Assert.Equal(1, await ExecAsync(conn, link, ("p", price), ("v", first), ("r", "plan_" + first)));
+        Assert.Equal(1, await ExecAsync(conn, link, ("p", price), ("v", second), ("r", "plan_" + second)));
+        var again = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(conn, link, ("p", price), ("v", first), ("r", "plan_other")));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, again.SqlState);
         var relink = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(conn,
-            "UPDATE cp.price_version SET provider_price_ref = 'sim_price_other' WHERE id = @p", ("p", price)));
-        Assert.Equal(PostgresErrorCodes.IntegrityConstraintViolation, relink.SqlState);
+            "UPDATE cp.provider_price SET provider_price_ref = 'plan_other' WHERE price_version_id = @p", ("p", price)));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, relink.SqlState);
+        var unlink = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(conn,
+            "DELETE FROM cp.provider_price WHERE price_version_id = @p", ("p", price)));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, unlink.SqlState);
+    }
+
+    [Fact]
+    [Trait("Requirement", "BIL-004")]
+    [Trait("Requirement", "SAS-004")]
+    public async Task A_provider_customer_reference_belongs_to_one_account_and_is_never_re_pointed()
+    {
+        await using var conn = new NpgsqlConnection(fx.ControlConnection);
+        await conn.OpenAsync();
+        var provider = "t" + Guid.NewGuid().ToString("N")[..12];
+        var reference = "cus_" + provider;
+        const string link = """
+            INSERT INTO cp.provider_customer (billing_account_id, tenant_id, provider, provider_customer_id)
+            SELECT id, tenant_id, @v, @r FROM cp.billing_account WHERE tenant_id = @t
+            """;
+        Assert.Equal(1, await ExecAsync(conn, link, ("t", fx.Seed.A.TenantId), ("v", provider), ("r", reference)));
+        // Another tenant cannot hold the same reference at the same provider, so a webhook resolves to exactly one tenant.
+        var shared = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(conn, link, ("t", fx.Seed.B.TenantId), ("v", provider), ("r", reference)));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, shared.SqlState);
+        // The tenant id must be the account's own.
+        var crossed = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(conn, """
+            INSERT INTO cp.provider_customer (billing_account_id, tenant_id, provider, provider_customer_id)
+            SELECT id, @other, @v, @r FROM cp.billing_account WHERE tenant_id = @t
+            """, ("t", fx.Seed.A.TenantId), ("other", fx.Seed.B.TenantId), ("v", provider + "x"), ("r", reference + "x")));
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, crossed.SqlState);
+        var repoint = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(conn,
+            "UPDATE cp.provider_customer SET provider_customer_id = 'cus_other' WHERE provider = @v", ("v", provider)));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, repoint.SqlState);
     }
 
     [Fact]

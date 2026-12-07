@@ -16,7 +16,7 @@ namespace TrustedInventory.Infrastructure.Billing;
 /// Plan change, cancel and resume records on the ti_control pool (DEC-065). Lock order: billing account → subscription →
 /// subscription changes → audit stream (last). The tenant id always comes from the validated caller.
 /// </summary>
-public sealed class PlanChangeStore(ControlDataSource control) : IPlanChangeStore
+public sealed class PlanChangeStore(ControlDataSource control, IBillingProvider provider) : IPlanChangeStore
 {
     private const string ChangeColumns = """
         c.id, c.target_price_version_id, c.target_plan_version_id, encode(c.preview_digest, 'hex'), c.state::text, c.provider_change_ref,
@@ -47,12 +47,15 @@ public sealed class PlanChangeStore(ControlDataSource control) : IPlanChangeStor
 
         await using (var cmd = new NpgsqlCommand("""
             SELECT pr.id, p.id, p.plan_code, p.published_at IS NOT NULL, p.is_public, pr.currency, pr.minor_unit_amount, pr.exponent,
-                   pr.billing_interval::text, pr.active_from, pr.active_to, pr.provider, pr.provider_price_ref, p.features, p.quotas::text,
+                   pr.billing_interval::text, pr.active_from, pr.active_to, pp.provider, pp.provider_price_ref, p.features, p.quotas::text,
                    NOT EXISTS (SELECT 1 FROM cp.plan_version n WHERE n.plan_code = p.plan_code AND n.published_at IS NOT NULL AND n.is_public AND n.version > p.version)
-            FROM cp.price_version pr JOIN cp.plan_version p ON p.id = pr.plan_version_id WHERE pr.id = @id
+            FROM cp.price_version pr JOIN cp.plan_version p ON p.id = pr.plan_version_id
+            LEFT JOIN cp.provider_price pp ON pp.price_version_id = pr.id AND pp.provider = @provider
+            WHERE pr.id = @id
             """, conn))
         {
             cmd.Parameters.AddWithValue("id", targetPriceVersionId);
+            cmd.Parameters.AddWithValue("provider", provider.Code);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct))
             {

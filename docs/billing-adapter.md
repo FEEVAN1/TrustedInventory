@@ -55,7 +55,7 @@ derived from our own record id, so a retried call never creates a second provide
 3. Return 200 only after the row is committed. If persistence fails, return 503 so the provider retries.
 4. A worker leases `Received`/`Failed` rows (`FOR UPDATE SKIP LOCKED`) and processes each in its own
    transaction:
-   - Resolve the tenant from **our** records (`provider_customer_id`, `provider_subscription_ref`,
+   - Resolve the tenant from **our** records (`provider_customer.provider_customer_id` for that provider, `provider_subscription_ref`,
      `provider_invoice_ref`), never from a tenant id in the payload. An unknown reference →
      `Quarantined` plus an operator task (AT-BIL-02).
    - Fetch the **authoritative** resource from the provider (or use its monotonic revision) and apply it
@@ -111,6 +111,15 @@ event id the webhook would carry, so whichever arrives first is applied once by 
 Nothing the browser sends is evidence; it only prompts the server's own lookup. A Paystack payment therefore activates without a
 webhook (for example on a developer machine Paystack cannot reach); renewals, failures, cancellations and disputes still need the
 webhook.
+
+## References per provider (DEC-123)
+
+A billing account's customer reference and a price version's plan reference are stored once per provider, in
+`cp.provider_customer` and `cp.provider_price` (migration 0040). Checkout, the billing portal and plan changes use the configured
+provider's row and create it on first use (`EnsureCustomer`, `EnsurePrice`); a reference issued by another provider is never sent.
+So a workspace or price first billed through the simulator gets its own Paystack customer and plan, and the simulator's references
+stay. Rows are append-only and each `(provider, reference)` is unique, so a webhook's customer resolves to exactly one tenant. The
+subscription keeps one provider subscription reference: a workspace is subscribed at one provider at a time.
 
 ## Paystack (owner decision D09; test mode only, DEC-068)
 

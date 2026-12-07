@@ -22,12 +22,14 @@ public sealed class CheckoutStore(ControlDataSource control, IBillingProvider pr
         Guid contractedPlan;
         BillingAccountRow account;
         await using (var cmd = new NpgsqlCommand("""
-            SELECT s.state::text, s.plan_version_id, a.id, a.business_legal_name, a.country, a.billing_contact_email, a.provider, a.provider_customer_id
+            SELECT s.state::text, s.plan_version_id, a.id, a.business_legal_name, a.country, a.billing_contact_email, pc.provider, pc.provider_customer_id
             FROM cp.subscription s JOIN cp.billing_account a ON a.tenant_id = s.tenant_id AND a.id = s.billing_account_id
+            LEFT JOIN cp.provider_customer pc ON pc.billing_account_id = a.id AND pc.provider = @provider
             WHERE s.tenant_id = @t
             """, conn))
         {
             cmd.Parameters.AddWithValue("t", tenantId);
+            cmd.Parameters.AddWithValue("provider", provider.Code);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (!await r.ReadAsync(ct))
                 return null;
@@ -40,12 +42,15 @@ public sealed class CheckoutStore(ControlDataSource control, IBillingProvider pr
         CheckoutPriceRow? price = null;
         await using (var cmd = new NpgsqlCommand("""
             SELECT pr.id, p.id, p.plan_code, p.published_at IS NOT NULL, p.is_public, pr.currency, pr.minor_unit_amount, pr.exponent,
-                   pr.billing_interval::text, pr.active_from, pr.active_to, pr.provider, pr.provider_price_ref,
+                   pr.billing_interval::text, pr.active_from, pr.active_to, pp.provider, pp.provider_price_ref,
                    NOT EXISTS (SELECT 1 FROM cp.plan_version n WHERE n.plan_code = p.plan_code AND n.published_at IS NOT NULL AND n.is_public AND n.version > p.version)
-            FROM cp.price_version pr JOIN cp.plan_version p ON p.id = pr.plan_version_id WHERE pr.id = @id
+            FROM cp.price_version pr JOIN cp.plan_version p ON p.id = pr.plan_version_id
+            LEFT JOIN cp.provider_price pp ON pp.price_version_id = pr.id AND pp.provider = @provider
+            WHERE pr.id = @id
             """, conn))
         {
             cmd.Parameters.AddWithValue("id", priceVersionId);
+            cmd.Parameters.AddWithValue("provider", provider.Code);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct))
                 price = new CheckoutPriceRow(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetBoolean(3), r.GetBoolean(4), r.GetString(5).Trim(),
@@ -102,8 +107,9 @@ public sealed class CheckoutStore(ControlDataSource control, IBillingProvider pr
     {
         await using var conn = await control.Source.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand("""
-            UPDATE cp.billing_account SET provider = @p, provider_customer_id = @c, version = version + 1, updated_at = now()
-            WHERE id = @id AND provider_customer_id IS NULL
+            INSERT INTO cp.provider_customer (billing_account_id, tenant_id, provider, provider_customer_id)
+            SELECT id, tenant_id, @p, @c FROM cp.billing_account WHERE id = @id
+            ON CONFLICT (billing_account_id, provider) DO NOTHING
             """, conn);
         cmd.Parameters.AddWithValue("id", billingAccountId);
         cmd.Parameters.AddWithValue("p", providerCode);
@@ -115,7 +121,8 @@ public sealed class CheckoutStore(ControlDataSource control, IBillingProvider pr
     {
         await using var conn = await control.Source.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand("""
-            UPDATE cp.price_version SET provider = @p, provider_price_ref = @r WHERE id = @id AND provider_price_ref IS NULL
+            INSERT INTO cp.provider_price (price_version_id, provider, provider_price_ref) VALUES (@id, @p, @r)
+            ON CONFLICT (price_version_id, provider) DO NOTHING
             """, conn);
         cmd.Parameters.AddWithValue("id", priceVersionId);
         cmd.Parameters.AddWithValue("p", providerCode);

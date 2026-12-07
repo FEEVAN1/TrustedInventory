@@ -133,7 +133,7 @@ public sealed class WebhookTests(ApiFixture fx)
         // Tenant A's customer with tenant B's checkout session: neither tenant is touched.
         var a = await CheckoutAsync("wh-mix-a");
         var b = await CheckoutAsync("wh-mix-b");
-        var aCustomer = (string)(await ScalarAsync("SELECT provider_customer_id FROM cp.billing_account WHERE tenant_id = @t", a.TenantId))!;
+        var aCustomer = (string)(await ScalarAsync("SELECT provider_customer_id FROM cp.provider_customer WHERE tenant_id = @t", a.TenantId))!;
         var bSession = Simulator.CheckoutFor(b.CheckoutId)!.SessionRef;
         var mixed = Simulator.Build("invoice.paid", data with { Customer = aCustomer, CheckoutSession = bSession });
         await (await DeliverAsync(mixed)).ExpectAsync(HttpStatusCode.OK);

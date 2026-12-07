@@ -72,7 +72,7 @@ public sealed class PaystackTests(ApiFixture fx) : IDisposable
 
         var sub = await SubscriptionAsync(t);
         Assert.Equal("Active", (string?)sub["state"]);
-        var paystackSub = _api.SubscriptionsOf((string)(await ScalarAsync("SELECT provider_customer_id FROM cp.billing_account WHERE tenant_id = @t", t.TenantId))!).Single();
+        var paystackSub = _api.SubscriptionsOf((string)(await ScalarAsync("SELECT provider_customer_id FROM cp.provider_customer WHERE tenant_id = @t", t.TenantId))!).Single();
         Assert.Equal((string?)paystackSub["subscription_code"], (string?)await ScalarAsync("SELECT provider_subscription_ref FROM cp.subscription WHERE tenant_id = @t", t.TenantId));
         Assert.Equal(DateTimeOffset.Parse((string)paystackSub["next_payment_date"]!, System.Globalization.CultureInfo.InvariantCulture),
             DateTimeOffset.Parse((string)sub["periodEnd"]!, System.Globalization.CultureInfo.InvariantCulture));
@@ -268,7 +268,7 @@ public sealed class PaystackTests(ApiFixture fx) : IDisposable
         Assert.Equal("Completed", (string?)(await (await t.Owner.GetAsync($"/api/v1/saas/checkout/{id}")).ExpectAsync(HttpStatusCode.OK))["status"]);
         var sub = await SubscriptionAsync(t);
         Assert.Equal("Active", (string?)sub["state"]);
-        var paystackSub = _api.SubscriptionsOf((string)(await ScalarAsync("SELECT provider_customer_id FROM cp.billing_account WHERE tenant_id = @t", t.TenantId))!).Single();
+        var paystackSub = _api.SubscriptionsOf((string)(await ScalarAsync("SELECT provider_customer_id FROM cp.provider_customer WHERE tenant_id = @t", t.TenantId))!).Single();
         Assert.Equal((string?)paystackSub["subscription_code"], (string?)await ScalarAsync("SELECT provider_subscription_ref FROM cp.subscription WHERE tenant_id = @t", t.TenantId));
         var invoice = (await (await t.Owner.GetAsync("/api/v1/saas/invoices")).ExpectAsync(HttpStatusCode.OK))["items"]![0]!;
         Assert.Equal(["Paid", "NGN", "500000"], new[] { (string)invoice["status"]!, (string)invoice["total"]!["currency"]!, invoice["total"]!["minorUnits"]!.ToString() });
@@ -281,6 +281,52 @@ public sealed class PaystackTests(ApiFixture fx) : IDisposable
         var calls = _api.Calls.Count;
         Assert.Equal("Completed", (string?)(await (await t.Owner.PostAsync($"/api/v1/saas/checkout/{id}/confirm", null)).ExpectAsync(HttpStatusCode.OK))["status"]);
         Assert.Equal(calls, _api.Calls.Count);
+    }
+
+    /// <summary>
+    /// DEC-123: a workspace and a price already linked to the simulator get their own Paystack customer and plan on the first Paystack
+    /// checkout, the plan is reused afterwards, the simulator's references stay, and Paystack's webhook finds the workspace by Paystack's
+    /// customer code. Before, the simulator's customer id was reused, so Paystack's paid event named a customer we did not hold.
+    /// </summary>
+    [Fact]
+    [Trait("Requirement", "BIL-002")]
+    [Trait("Requirement", "BIL-004")]
+    [Trait("Requirement", "AT-BIL-01")]
+    public async Task A_workspace_and_price_first_billed_through_the_simulator_get_their_own_Paystack_references()
+    {
+        var t = await TenantAsync("ps-switch");
+        var price = await NgnPriceAsync(500000, Core, 10);
+        var simCustomer = "sim_cus_" + Guid.NewGuid().ToString("N");
+        var simPrice = "sim_price_" + Guid.NewGuid().ToString("N");
+        await ScalarAsync("""
+            INSERT INTO cp.provider_customer (billing_account_id, tenant_id, provider, provider_customer_id)
+            SELECT id, tenant_id, 'simulator', @c FROM cp.billing_account WHERE tenant_id = @t
+            """, t.TenantId, ("c", simCustomer));
+        await ScalarAsync("INSERT INTO cp.provider_price (price_version_id, provider, provider_price_ref) VALUES (@p, 'simulator', @r)", null,
+            ("p", price), ("r", simPrice));
+
+        var digest = (string)(await (await t.Owner.PostJsonAsync("/api/v1/saas/checkout/preview", new { priceVersionId = price })).ExpectAsync(HttpStatusCode.OK))["previewDigest"]!;
+        var first = await CheckoutAsync(t, price, digest);
+        var firstRef = "ti-cs-" + Guid.Parse((string)first["checkoutId"]!).ToString("N");
+        var plan = (string)_api.Transaction(firstRef)!["plan"]!;
+        Assert.StartsWith("PLN_", plan);
+        const string Customer = "SELECT provider_customer_id FROM cp.provider_customer WHERE tenant_id = @t AND provider = @v";
+        var paystackCustomer = (string?)await ScalarAsync(Customer, t.TenantId, ("v", "paystack"));
+        Assert.StartsWith("CUS_", paystackCustomer);
+        Assert.Equal(plan, (string?)await ScalarAsync("SELECT provider_price_ref FROM cp.provider_price WHERE price_version_id = @p AND provider = 'paystack'", null,
+            ("p", price)));
+
+        // A second checkout reuses the stored Paystack plan rather than creating another.
+        var second = await CheckoutAsync(t, price, digest);
+        var secondRef = "ti-cs-" + Guid.Parse((string)second["checkoutId"]!).ToString("N");
+        Assert.Equal(plan, (string?)_api.Transaction(secondRef)!["plan"]);
+
+        // Paystack's paid event names Paystack's customer, which now resolves to this workspace.
+        await DeliverAndProcessAsync(_api.Pay(secondRef));
+        Assert.Equal("Active", (string?)(await SubscriptionAsync(t))["state"]);
+        Assert.Equal(simCustomer, (string?)await ScalarAsync(Customer, t.TenantId, ("v", "simulator")));
+        Assert.Equal(simPrice, (string?)await ScalarAsync("SELECT provider_price_ref FROM cp.provider_price WHERE price_version_id = @p AND provider = 'simulator'", null,
+            ("p", price)));
     }
 
     private async Task<Arranged> ActiveAsync(string label, string[] features, long limitEach)

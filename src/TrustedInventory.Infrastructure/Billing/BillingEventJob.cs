@@ -173,7 +173,10 @@ public sealed partial class BillingEventJob(ControlDataSource control, IBillingW
                 return (WebhookProcessingState.Ignored, null, null);
 
             // 1. The tenant comes from our billing account for this provider customer, never from the payload.
-            var account = ev.CustomerRef is null ? null : await RowAsync("SELECT tenant_id, id FROM cp.billing_account WHERE provider = @p AND provider_customer_id = @c FOR UPDATE",
+            var account = ev.CustomerRef is null ? null : await RowAsync("""
+                SELECT a.tenant_id, a.id FROM cp.provider_customer pc JOIN cp.billing_account a ON a.id = pc.billing_account_id
+                WHERE pc.provider = @p AND pc.provider_customer_id = @c FOR UPDATE OF a
+                """,
                 r => (Tenant: r.GetGuid(0), Account: r.GetGuid(1)), ("p", provider), ("c", ev.CustomerRef));
             if (account is null)
             {

@@ -69,13 +69,7 @@ public sealed class BillingCatalogStore(ControlDataSource control) : IBillingCat
         var id = Guid.CreateVersion7();
         try
         {
-            await ExecAsync(conn, tx, """
-                INSERT INTO cp.price_version (id, plan_version_id, currency, minor_unit_amount, exponent, billing_interval, active_from,
-                                              provider, provider_price_ref, created_by, created_at)
-                VALUES (@id, @plan, @cur, @amt, @exp, @int::cp.billing_interval, @from, @provider, @ref, @actor, @at)
-                """, ct, ("id", id), ("plan", planVersionId), ("cur", price.Currency), ("amt", price.MinorUnits), ("exp", (short)price.Exponent),
-                ("int", price.Interval.ToString()), ("from", price.ActiveFrom), ("provider", (object?)price.Provider ?? DBNull.Value),
-                ("ref", (object?)price.ProviderPriceRef ?? DBNull.Value), ("actor", change.Actor), ("at", change.At));
+            await InsertPriceRowsAsync(conn, tx, id, planVersionId, price, change, ct);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
@@ -177,19 +171,28 @@ public sealed class BillingCatalogStore(ControlDataSource control) : IBillingCat
         return (await ReadPlansAsync(conn, null, " WHERE id = @id", ct, ("id", id))).Single();
     }
 
+    /// <summary>The price row, plus its reference at the provider when the operator gave one (DEC-123: one row per provider).</summary>
+    private static async Task InsertPriceRowsAsync(NpgsqlConnection conn, NpgsqlTransaction tx, Guid id, Guid planVersionId, NewPriceVersion price,
+        CatalogChange change, CancellationToken ct)
+    {
+        await ExecAsync(conn, tx, """
+            INSERT INTO cp.price_version (id, plan_version_id, currency, minor_unit_amount, exponent, billing_interval, active_from, created_by, created_at)
+            VALUES (@id, @plan, @cur, @amt, @exp, @int::cp.billing_interval, @from, @actor, @at)
+            """, ct, ("id", id), ("plan", planVersionId), ("cur", price.Currency), ("amt", price.MinorUnits), ("exp", (short)price.Exponent),
+            ("int", price.Interval.ToString()), ("from", price.ActiveFrom), ("actor", change.Actor), ("at", change.At));
+        if (price.Provider is { } provider && price.ProviderPriceRef is { } reference)
+            await ExecAsync(conn, tx, """
+                INSERT INTO cp.provider_price (price_version_id, provider, provider_price_ref, created_at) VALUES (@id, @provider, @ref, @at)
+                """, ct, ("id", id), ("provider", provider), ("ref", reference), ("at", change.At));
+    }
+
     private static async Task InsertPriceAsync(NpgsqlConnection conn, NpgsqlTransaction tx, Guid planVersionId, NewPriceVersion price,
         CatalogChange change, CancellationToken ct)
     {
         var id = Guid.CreateVersion7();
         try
         {
-            await ExecAsync(conn, tx, """
-                INSERT INTO cp.price_version (id, plan_version_id, currency, minor_unit_amount, exponent, billing_interval, active_from,
-                                              provider, provider_price_ref, created_by, created_at)
-                VALUES (@id, @plan, @cur, @amt, @exp, @int::cp.billing_interval, @from, @provider, @ref, @actor, @at)
-                """, ct, ("id", id), ("plan", planVersionId), ("cur", price.Currency), ("amt", price.MinorUnits), ("exp", (short)price.Exponent),
-                ("int", price.Interval.ToString()), ("from", price.ActiveFrom), ("provider", (object?)price.Provider ?? DBNull.Value),
-                ("ref", (object?)price.ProviderPriceRef ?? DBNull.Value), ("actor", change.Actor), ("at", change.At));
+            await InsertPriceRowsAsync(conn, tx, id, planVersionId, price, change, ct);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
@@ -268,8 +271,7 @@ public sealed class BillingCatalogStore(ControlDataSource control) : IBillingCat
 
         var prices = new List<CatalogPriceRow>();
         await using (var cmd = new NpgsqlCommand("""
-            SELECT id, plan_version_id, currency, minor_unit_amount, exponent, billing_interval::text, active_from, active_to, display_approved,
-                   provider, provider_price_ref
+            SELECT id, plan_version_id, currency, minor_unit_amount, exponent, billing_interval::text, active_from, active_to, display_approved
             FROM cp.price_version WHERE plan_version_id = ANY(@ids) ORDER BY created_at, id
             """, conn, tx))
         {
@@ -278,8 +280,7 @@ public sealed class BillingCatalogStore(ControlDataSource control) : IBillingCat
             while (await r.ReadAsync(ct))
                 prices.Add(new CatalogPriceRow(r.GetGuid(0), r.GetGuid(1), r.GetString(2).Trim(), r.GetInt64(3), r.GetInt16(4),
                     Enum.Parse<BillingInterval>(r.GetString(5)), r.GetFieldValue<DateTimeOffset>(6),
-                    r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7), r.GetBoolean(8), r.IsDBNull(9) ? null : r.GetString(9),
-                    r.IsDBNull(10) ? null : r.GetString(10)));
+                    r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7), r.GetBoolean(8)));
         }
 
         return plans.Select(p =>
