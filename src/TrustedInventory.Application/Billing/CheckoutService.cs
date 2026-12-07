@@ -69,9 +69,9 @@ public interface ICheckoutStore
 
 /// <summary>
 /// Preview, consent and hosted checkout (BIL-002, BIL-003, AT-BIL-01, DEC-063). Only a verified paid provider event completes a
-/// session (slice 3); a browser returning from the hosted page changes nothing.
+/// session (slice 3); a browser returning from the hosted page changes nothing, though it may ask the server to look the payment up (DEC-122).
 /// </summary>
-public sealed class CheckoutService(ICheckoutStore store, IBillingProvider provider, ITenantUnitOfWork uow, ICallerAccessor callers,
+public sealed class CheckoutService(ICheckoutStore store, IBillingProvider provider, IWebhookInbox inbox, ITenantUnitOfWork uow, ICallerAccessor callers,
     TimeProvider clock, BillingOptions options)
 {
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(60);
@@ -152,6 +152,40 @@ public sealed class CheckoutService(ICheckoutStore store, IBillingProvider provi
             return Dto(row.Id, row.HostedUrl, row.ExpiresAt, Enum.Parse<CheckoutStatus>(row.Status), s.Now);
         }, ct);
     }
+
+    /// <summary>
+    /// confirmCheckout (DEC-122): the return page asks the server to ask the provider. While the session is open, the provider's
+    /// authenticated API is asked about this session's own reference; a paid record goes into the webhook inbox under the event id the
+    /// webhook would carry, so whichever arrives first is applied once by the worker. The browser's request is never evidence: it only
+    /// triggers the server's own lookup, for its own tenant's session. Returns the session as <see cref="GetAsync"/> does.
+    /// </summary>
+    public async Task<CheckoutSessionDto> ConfirmAsync(Guid id, CancellationToken ct)
+    {
+        callers.Caller.Require(Permissions.BillingManage);
+        var row = await uow.ReadAsync(async (s, c) => await s.Db.Database.SqlQuery<ConfirmRow>($"""
+            SELECT status::text AS "Status", provider AS "Provider", provider_session_ref AS "ProviderSessionRef"
+            FROM cp.checkout_session WHERE id = {id} AND hosted_url IS NOT NULL
+            """).SingleOrDefaultAsync(c), ct) ?? throw AppException.NotFound("Checkout");
+        if (row.Status == nameof(CheckoutStatus.Open) && row.ProviderSessionRef is { } reference && row.Provider == provider.Code)
+        {
+            try
+            {
+                if (await provider.FetchCheckoutPaymentAsync(reference, ct) is { } record)
+                    await inbox.StoreCheckoutReturnAsync(provider.Code, record, ct);
+            }
+            catch (BillingProviderUnavailableException ex)
+            {
+                throw new AppException(ErrorCode.ServiceUnavailable, $"The billing provider could not be asked; try again shortly. {ex.Message}");
+            }
+            catch (WebhookStorageException)
+            {
+                throw new AppException(ErrorCode.ServiceUnavailable, "The payment record could not be stored; try again shortly.");
+            }
+        }
+        return await GetAsync(id, ct);
+    }
+
+    private sealed record ConfirmRow(string Status, string? Provider, string? ProviderSessionRef);
 
     public async Task<BillingPortalSessionDto> PortalAsync(CancellationToken ct)
     {

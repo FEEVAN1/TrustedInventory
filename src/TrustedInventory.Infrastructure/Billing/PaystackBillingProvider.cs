@@ -177,6 +177,35 @@ public sealed partial class PaystackBillingProvider : IBillingProvider, IBilling
         return new ProviderSubscriptionState(providerSubscriptionRef, state, Time(data["next_payment_date"]), status == "non-renewing");
     }
 
+    /// <summary>
+    /// GET /transaction/verify/{reference} (DEC-122). Its data is the transaction a charge.success webhook carries, so it is wrapped as that
+    /// event: the same event id ("charge.success:{id}") makes the inbox treat a later webhook as a duplicate. Verify names the plan by code
+    /// and puts the plan object in plan_object; the webhook nests the object under plan, which is what Parse reads.
+    /// </summary>
+    public async Task<byte[]?> FetchCheckoutPaymentAsync(string providerSessionRef, CancellationToken ct)
+    {
+        if (!providerSessionRef.StartsWith(CheckoutReferencePrefix, StringComparison.Ordinal))
+            return null;
+        JsonNode data;
+        try
+        {
+            data = await SendAsync(HttpMethod.Get, $"transaction/verify/{Uri.EscapeDataString(providerSessionRef)}", null, ct);
+        }
+        catch (PaystackRefusedException e) when (e.Status is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+        {
+            return null; // Paystack does not know the reference yet (the page was never opened)
+        }
+        if (data is not JsonObject transaction || (string?)transaction["status"] != "success"
+            || (string?)transaction["reference"] != providerSessionRef)
+            return null; // abandoned, pending or failed: nothing to record
+        var copy = (JsonObject)transaction.DeepClone();
+        if (copy["plan"] is not JsonObject)
+            copy["plan"] = copy["plan_object"] is JsonObject plan && plan["plan_code"] is not null ? plan.DeepClone()
+                : (string?)copy["plan"] is { Length: > 0 } code ? new JsonObject { ["plan_code"] = code } : null;
+        copy.Remove("plan_object");
+        return Encoding.UTF8.GetBytes(new JsonObject { ["event"] = "charge.success", ["data"] = copy }.ToJsonString());
+    }
+
     // ---- Webhooks (BIL-004) ----
 
     public WebhookEnvelope Verify(ReadOnlySpan<byte> rawBody, Func<string, string?> header, string? remoteAddress)

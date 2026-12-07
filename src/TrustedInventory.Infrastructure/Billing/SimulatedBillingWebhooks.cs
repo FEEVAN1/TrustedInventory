@@ -262,6 +262,14 @@ public sealed partial class SimulatedBillingProvider
         return Build("customer.subscription.deleted", new SimEventData(sub.CustomerRef, sub.Ref, NextRevision()));
     }
 
+    /// <summary>The newest invoice.paid event logged for a checkout session, delivered or not (DEC-122).</summary>
+    private SimEvent? CheckoutPaymentEvent(string sessionRef)
+    {
+        lock (_log)
+            return _log.Select(e => e.Event).LastOrDefault(e => e.Type == "invoice.paid"
+                && JsonSerializer.Deserialize<SimEventBody>(e.Body, Wire)?.Data.CheckoutSession == sessionRef);
+    }
+
     /// <summary>Every event the provider produces is in its event log, delivered or not (the reconciliation source).</summary>
     private SimEvent Logged(SimEvent e)
     {

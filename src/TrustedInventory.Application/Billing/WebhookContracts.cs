@@ -91,6 +91,12 @@ public interface IWebhookInbox
 {
     /// <summary>Stores the event durably; returns false when (provider, event id) was already stored.</summary>
     Task<bool> StoreAsync(string provider, WebhookEnvelope envelope, byte[] rawBody, CancellationToken ct);
+
+    /// <summary>
+    /// Stores a payment record fetched from the provider's authenticated API when a customer returns from checkout (DEC-122): same row, same
+    /// dedupe and same processor as the webhook; never a body a caller sent. Returns false when it was already stored.
+    /// </summary>
+    Task<bool> StoreCheckoutReturnAsync(string provider, byte[] rawBody, CancellationToken ct);
 }
 
 public sealed record WebhookAck(bool Received, bool Duplicate);

@@ -42,6 +42,9 @@ public static class BillingEndpoints
             .WithName("createCheckout").RequirePermission(Permissions.BillingManage);
         tenant.MapGet("/saas/checkout/{id:guid}", (CheckoutService svc, Guid id, CancellationToken ct) => svc.GetAsync(id, ct))
             .WithName("getCheckout").RequirePermission(Permissions.BillingManage);
+        // The return page asks the server to look the payment up at the provider (DEC-122); nothing the browser sends is evidence.
+        tenant.MapPost("/saas/checkout/{id:guid}/confirm", (CheckoutService svc, Guid id, CancellationToken ct) => svc.ConfirmAsync(id, ct))
+            .WithName("confirmCheckout").RequirePermission(Permissions.BillingManage);
         tenant.MapPost("/saas/subscription/change/preview", (PlanChangeService svc, SubscriptionChangePreviewRequest body, CancellationToken ct) =>
                 svc.PreviewAsync(body, ct))
             .WithName("previewSubscriptionChange").RequirePermission(Permissions.BillingManage);

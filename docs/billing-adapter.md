@@ -36,6 +36,7 @@ derived from our own record id, so a retried call never creates a second provide
 | `VerifyWebhook` | raw body bytes, headers | verified event envelope or rejection | — |
 | `FetchSubscription` | provider subscription ref | current state, period end, pending cancellation (comparison) | — |
 | `ListEventsSince` | cursor | page of provider events, oldest first (reconciliation catch-up) | — |
+| `FetchCheckoutPayment` | provider session ref | the paid checkout's record as the body of its webhook event (same event id), or nothing while unpaid (DEC-122); Paystack: `GET /transaction/verify/{reference}` | — |
 
 `VerifyWebhook` rules (BIL-004):
 - Verify the provider signature over the **raw request body** exactly as received, before any parsing.
@@ -100,6 +101,16 @@ entitlement snapshots that are missing, expired or for another plan. Each differ
 `listReconciliationTasks` / `resolveReconciliationTask` and review quarantined events in `listWebhookEvents`. During a provider outage the last verified
 entitlement stays in force; tenants are **not** restricted because the provider is unreachable (BIL-005,
 SOP-003, AT-SOP-01). Alert when the oldest unprocessed inbox row is older than five minutes.
+
+## Confirmation on return (DEC-122)
+
+The checkout return page calls `confirmCheckout` (`POST /saas/checkout/{id}/confirm`, `billing.manage`) on its first polls and then
+every fourth. For an open session of the caller's own tenant the server asks the provider's authenticated API about that session's
+reference (`FetchCheckoutPayment`); a paid record is stored in the inbox (`received_via = CheckoutReturn`, migration 0039) under the
+event id the webhook would carry, so whichever arrives first is applied once by the same processor and the other is a duplicate.
+Nothing the browser sends is evidence; it only prompts the server's own lookup. A Paystack payment therefore activates without a
+webhook (for example on a developer machine Paystack cannot reach); renewals, failures, cancellations and disputes still need the
+webhook.
 
 ## Paystack (owner decision D09; test mode only, DEC-068)
 

@@ -113,6 +113,10 @@ public sealed partial class SimulatedBillingProvider(TimeProvider clock, Simulat
             ? new ProviderSubscriptionState(s.Ref, s.Status, s.PeriodEnd, s.CancelAtPeriodEnd)
             : null);
 
+    /// <summary>The latest invoice.paid event of a paid checkout, byte for byte as it was signed, or null while unpaid (DEC-122).</summary>
+    public Task<byte[]?> FetchCheckoutPaymentAsync(string providerSessionRef, CancellationToken ct) =>
+        Read(() => CheckoutPaymentEvent(providerSessionRef)?.Body);
+
     private Task<T> Read<T>(Func<T> read)
     {
         Interlocked.Increment(ref _calls);
