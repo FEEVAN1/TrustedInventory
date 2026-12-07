@@ -14,11 +14,14 @@ public static class WorkerRegistration
     {
         services.AddSingleton(WorkerOptions.From(config));
         services.AddSingleton(CheckpointSigningOptions.From(config));
-        var retentionDirectory = DependencyInjection.Required(config, "Audit:RetentionDirectory");
+        // Checkpoint copies: the simulated folder by default, or their own S3-compatible bucket where the object store is S3 (DEC-124).
+        IRetentionStore retention = config["Storage:Provider"] == "s3"
+            ? new S3RetentionStore(Files.S3ObjectStore.Options(config, DependencyInjection.Required(config, "Audit:RetentionBucket")))
+            : new SimulatedFileRetentionStore(DependencyInjection.Required(config, "Audit:RetentionDirectory"));
 
         services.AddSingleton<TenantJobRunner>();
         services.AddSingleton<IOutboxSink, SimulatedLoggingOutboxSink>();
-        services.AddSingleton<IRetentionStore>(new SimulatedFileRetentionStore(retentionDirectory));
+        services.AddSingleton(retention);
         services.AddSingleton<OutboxDispatcher>();
         services.AddSingleton<IdempotencyCleanupJob>();
         services.AddSingleton<AuditCheckpointJob>();

@@ -26,10 +26,26 @@ public static class IdentitySetup
         DependencyInjection.Required(config, "Identity:LoginUrl");
         DependencyInjection.Required(config, "Identity:WebAppUrl");
         var mail = config.GetSection("Identity:Mail").Get<IdentityMailOptions>() ?? new IdentityMailOptions();
-        mail.Host = DependencyInjection.Required(config, "Identity:Mail:Host");
         mail.FromAddress = DependencyInjection.Required(config, "Identity:Mail:FromAddress");
         services.AddSingleton(mail);
-        services.AddSingleton<IIdentityMailTransport, SmtpIdentityMailTransport>();
+        // SMTP by default (Mailpit, or Resend's relay); Resend's HTTPS API where the host blocks outbound SMTP (Railway, DEC-124).
+        switch (mail.Transport)
+        {
+            case "smtp":
+                mail.Host = DependencyInjection.Required(config, "Identity:Mail:Host");
+                services.AddSingleton<IIdentityMailTransport, SmtpIdentityMailTransport>();
+                break;
+            case "resend-api":
+                DependencyInjection.Required(config, "Identity:Mail:ApiKey");
+                services.AddHttpClient<IIdentityMailTransport, ResendApiMailTransport>(c =>
+                {
+                    c.BaseAddress = new Uri(mail.ApiUrl, UriKind.Absolute);
+                    c.Timeout = TimeSpan.FromSeconds(30);
+                });
+                break;
+            default:
+                throw new InvalidOperationException($"Identity:Mail:Transport must be 'smtp' or 'resend-api', not '{mail.Transport}'.");
+        }
         services.AddScoped<IdentityMailOutbox>();
         services.AddSingleton<IdentityMailer>();
         services.AddHostedService(sp => sp.GetRequiredService<IdentityMailer>());

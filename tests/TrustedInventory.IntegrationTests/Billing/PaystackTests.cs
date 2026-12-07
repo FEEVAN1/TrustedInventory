@@ -102,6 +102,21 @@ public sealed class PaystackTests(ApiFixture fx) : IDisposable
         await using var restricted = Build(("Billing:Paystack:WebhookSourceIps", "52.31.139.75,52.49.173.169,52.214.14.220"));
         var request = Request(_api.Sign("customeridentification.success", new JsonObject { ["id"] = 99 }), Url);
         await (await restricted.CreateClient().SendAsync(request)).ExpectProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+        // Without proxy trust a forwarded address is ignored, so a caller cannot claim to be Paystack.
+        await (await restricted.CreateClient().SendAsync(Forwarded("52.31.139.75"))).ExpectProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+
+        // Behind a trusted proxy (DEC-124) only the hop the proxy appends counts: an address the caller wrote earlier in the header does not.
+        await using var proxied = Build(("Billing:Paystack:WebhookSourceIps", "52.31.139.75"), ("Proxy:TrustForwardedHeaders", "true"));
+        await (await proxied.CreateClient().SendAsync(Forwarded("198.51.100.1, 52.31.139.75"))).ExpectAsync(HttpStatusCode.OK);
+        await (await proxied.CreateClient().SendAsync(Forwarded("52.31.139.75, 198.51.100.1"))).ExpectProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+
+        HttpRequestMessage Forwarded(string chain)
+        {
+            var r = Request(_api.Sign("customeridentification.success", new JsonObject { ["id"] = Random.Shared.NextInt64(1, long.MaxValue) }), Url);
+            r.Headers.TryAddWithoutValidation("X-Forwarded-For", chain);
+            r.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+            return r;
+        }
     }
 
     [Fact]
