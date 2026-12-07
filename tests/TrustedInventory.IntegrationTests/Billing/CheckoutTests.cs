@@ -61,9 +61,9 @@ public sealed class CheckoutTests(ApiFixture fx)
         await using var conn = await OpenAsync();
         Assert.Equal(digest, await ScalarAsync<string>(conn, "SELECT encode(accepted_preview_digest, 'hex') FROM cp.checkout_session WHERE id = @id",
             ("id", Guid.Parse(id))));
-        Assert.StartsWith("sim_cus_", await ScalarAsync<string>(conn, "SELECT provider_customer_id FROM cp.billing_account WHERE tenant_id = @t",
+        Assert.StartsWith("sim_cus_", await ScalarAsync<string>(conn, "SELECT provider_customer_id FROM cp.provider_customer WHERE tenant_id = @t",
             ("t", tenantId)));
-        Assert.StartsWith("sim_price_", await ScalarAsync<string>(conn, "SELECT provider_price_ref FROM cp.price_version WHERE id = @p", ("p", price)));
+        Assert.StartsWith("sim_price_", await ScalarAsync<string>(conn, "SELECT provider_price_ref FROM cp.provider_price WHERE price_version_id = @p AND provider = 'simulator'", ("p", price)));
         Assert.Equal(1L, await ScalarAsync<long>(conn,
             "SELECT count(*) FROM ti.audit_event WHERE tenant_id = @t AND event_type = 'CheckoutStarted' AND object_id = @id",
             ("t", tenantId), ("id", Guid.Parse(id))));

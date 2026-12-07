@@ -19,7 +19,7 @@ public sealed record BillingOptions(string Provider, bool LiveCheckoutEnabled)
 }
 
 public sealed record CatalogPriceRow(Guid Id, Guid PlanVersionId, string Currency, long MinorUnits, int Exponent, BillingInterval Interval,
-    DateTimeOffset ActiveFrom, DateTimeOffset? ActiveTo, bool DisplayApproved, string? Provider, string? ProviderPriceRef);
+    DateTimeOffset ActiveFrom, DateTimeOffset? ActiveTo, bool DisplayApproved);
 
 public sealed record CatalogPlanRow(Guid Id, string PlanCode, int Version, string Name, IReadOnlyList<string> Features,
     IReadOnlyDictionary<string, long?> Limits, int TrialDays, bool IsPublic, DateTimeOffset? PublishedAt, int Revision, DateTimeOffset CreatedAt,

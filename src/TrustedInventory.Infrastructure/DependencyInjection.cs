@@ -13,7 +13,7 @@ namespace TrustedInventory.Infrastructure;
 /// <summary>Schema version this build requires; a test keeps it equal to the newest file in db/migrations.</summary>
 public static class SchemaVersion
 {
-    public const string Required = "0039_checkout_return_confirm";
+    public const string Required = "0040_provider_references";
 }
 
 public static class DependencyInjection

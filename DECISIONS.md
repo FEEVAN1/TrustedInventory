@@ -2562,3 +2562,19 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
 - **Evidence:** `CheckoutTests.Confirming_on_return_records_the_providers_paid_event_once_and_never_a_browser_claim` (simulator) and
   `PaystackTests.Returning_from_Paystack_confirms_a_paid_checkout_through_verify_without_a_webhook` (Paystack API double, including
   verify's `plan_object` shape and an unpaid lookup storing nothing).
+
+## DEC-123 Customer and price references are kept per provider (S2, BIL-002, BIL-004, ENT-001, D09)
+- **Status:** Adopted (owner request, 7 Dec 2026, after switching the local stack from the simulator to Paystack test mode).
+- **Conflict:** a billing account held one `(provider, provider_customer_id)` and a price version one `(provider, provider_price_ref)`,
+  each set once (DEC-063). Checkout reused a stored customer reference whatever provider had issued it, so a workspace first billed
+  through the simulator sent the simulator's customer id to Paystack; a price linked to the simulator was linked to Paystack afresh on
+  every checkout and never stored, creating a new Paystack plan each time.
+- **Resolution:** two append-only control-plane tables, `cp.provider_customer (billing_account_id, provider, provider_customer_id)` and
+  `cp.provider_price (price_version_id, provider, provider_price_ref)`, one row per provider, each `(provider, reference)` unique
+  (migration 0040). Existing references are copied across and the single columns are dropped, so there is one source. Checkout, the
+  billing portal and plan changes read the configured provider's row and add one when it is missing (first writer wins on a race, as
+  before); the webhook processor finds the tenant by `(provider, customer reference)` in the new table. Rows are never updated or
+  deleted (`ti_control` has SELECT and INSERT only), so a reference cannot be re-pointed to another tenant or price. The price guard
+  (ENT-001) keeps every commercial term of a referenced price immutable; linking a price to a provider no longer touches the price row.
+  The subscription keeps its single provider subscription reference: a workspace's subscription lives at one provider at a time.
+- **Evidence:** `BillingSchemaTests` (references append-only and unique), `PaystackTests.A_workspace_and_price_first_billed_through_the_simulator_get_their_own_Paystack_references`.
