@@ -7,7 +7,7 @@ using TrustedInventory.Application.Operations;
 namespace TrustedInventory.Infrastructure.Files;
 
 /// <summary>Where the S3-compatible object store is and how to sign in to it (DEC-124). The keys come from the secret store.</summary>
-public sealed record S3StorageOptions(string ServiceUrl, string Bucket, string AccessKey, string SecretKey, string Region);
+public sealed record S3StorageOptions(string ServiceUrl, string Bucket, string AccessKey, string SecretKey, string Region, bool PathStyle = true);
 
 /// <summary>
 /// Object store on an S3-compatible bucket (DEC-124): staging on Railway, where the API and the worker cannot share a disk. Keys are
@@ -31,17 +31,24 @@ public sealed class S3ObjectStore : IObjectStore, IDisposable
         {
             ServiceURL = options.ServiceUrl,
             AuthenticationRegion = options.Region,
-            ForcePathStyle = true,
+            ForcePathStyle = options.PathStyle,
             // S3-compatible services do not all accept the SDK's default request checksums; send them only when an operation needs one.
             RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
             ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
         });
 
-    /// <summary>The S3 settings (<c>Storage:S3</c>), every one required (fail closed); <paramref name="bucket"/> overrides the bucket.</summary>
-    internal static S3StorageOptions Options(Microsoft.Extensions.Configuration.IConfiguration configuration, string? bucket = null) => new(
-        DependencyInjection.Required(configuration, "Storage:S3:ServiceUrl"), bucket ?? DependencyInjection.Required(configuration, "Storage:S3:Bucket"),
-        DependencyInjection.Required(configuration, "Storage:S3:AccessKey"), DependencyInjection.Required(configuration, "Storage:S3:SecretKey"),
-        configuration["Storage:S3:Region"] ?? "auto");
+    /// <summary>
+    /// S3 settings from <paramref name="section"/> (every one required, fail closed). A section other than <c>Storage:S3</c> falls back to
+    /// <c>Storage:S3</c> for each setting it leaves out, so a second bucket with its own credentials (Railway issues keys per bucket)
+    /// names only what differs. <c>PathStyle</c> defaults to true; virtual-host addressing needs <c>false</c>.
+    /// </summary>
+    public static S3StorageOptions Options(Microsoft.Extensions.Configuration.IConfiguration configuration, string section = "Storage:S3")
+    {
+        string Value(string name) => configuration[$"{section}:{name}"] is { Length: > 0 } own ? own : DependencyInjection.Required(configuration, $"Storage:S3:{name}");
+        var pathStyle = configuration[$"{section}:PathStyle"] ?? configuration["Storage:S3:PathStyle"];
+        return new S3StorageOptions(Value("ServiceUrl"), Value("Bucket"), Value("AccessKey"), Value("SecretKey"),
+            configuration[$"{section}:Region"] ?? configuration["Storage:S3:Region"] ?? "auto", pathStyle is null || bool.Parse(pathStyle));
+    }
 
     public async Task PutAsync(string key, byte[] content, CancellationToken ct)
     {

@@ -1,5 +1,6 @@
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
+using Microsoft.Extensions.Configuration;
 using TrustedInventory.Application.Jobs;
 using TrustedInventory.Infrastructure.Files;
 using TrustedInventory.Infrastructure.Jobs;
@@ -77,6 +78,22 @@ public sealed class S3StorageTests(S3Fixture s3) : IClassFixture<S3Fixture>
         var read = await store.ReadCheckpointsAsync(tenant, CancellationToken.None);
         Assert.Equal([day1, day2], read);
         Assert.Empty(await store.ReadCheckpointsAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
+    [Trait("Requirement", "AUD-003")]
+    public void The_checkpoint_bucket_uses_its_own_name_and_keys_and_inherits_only_what_it_leaves_out()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Storage:S3:ServiceUrl"] = "https://s3.example.test", ["Storage:S3:Bucket"] = "objects", ["Storage:S3:AccessKey"] = "objects-access",
+            ["Storage:S3:SecretKey"] = "objects-secret", ["Storage:S3:PathStyle"] = "false",
+            ["Audit:RetentionS3:Bucket"] = "retention", ["Audit:RetentionS3:AccessKey"] = "retention-access", ["Audit:RetentionS3:SecretKey"] = "retention-secret",
+        }).Build();
+        Assert.Equal(new S3StorageOptions("https://s3.example.test", "objects", "objects-access", "objects-secret", "auto", false),
+            S3ObjectStore.Options(config));
+        Assert.Equal(new S3StorageOptions("https://s3.example.test", "retention", "retention-access", "retention-secret", "auto", false),
+            S3ObjectStore.Options(config, "Audit:RetentionS3"));
     }
 
     private static AuditCheckpointRecord Record(Guid tenant, DateOnly date, string hash) =>

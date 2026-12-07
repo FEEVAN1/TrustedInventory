@@ -31,8 +31,8 @@ The owner enters the third-party keys (Resend, Paystack `sk_test_`) in the Railw
 | `Paging__CursorKey`, `Storage__LinkKey`, `Billing__InboxKey`, `Invitations__TokenKey`, `Billing__Simulator__SigningSecret` | api, worker | generated |
 | `Audit__CheckpointKey` (+ `Audit__CheckpointKeyId=staging-checkpoint-key`) | worker | generated |
 | `Identity__SigningKey`, `Identity__EncryptionKey` | api | generated (RSA PKCS#8, 32 random bytes) |
-| `Storage__Provider=s3`, `Storage__S3__ServiceUrl`, `__Bucket`, `__AccessKey`, `__SecretKey`, `__Region` | api, worker | from the bucket |
-| `Audit__RetentionBucket` | worker | the retention bucket |
+| `Storage__Provider=s3`, `Storage__S3__ServiceUrl`, `__Bucket`, `__AccessKey`, `__SecretKey`, `__Region`, `__PathStyle=false` | api, worker | from the objects bucket (virtual-host addressing) |
+| `Audit__RetentionS3__Bucket`, `__AccessKey`, `__SecretKey` | worker | the retention bucket and its own credentials (Railway issues keys per bucket) |
 | `Identity__Issuer` | api | `https://<api domain>/` |
 | `Identity__LoginUrl`, `Identity__WebAppUrl`, `Cors__AllowedOrigins__0`, `Billing__ReturnUrl` | api (+ worker for billing) | the web domain |
 | `Identity__Clients__0__*` | api | client `trustedinventory-pwa`, redirect `https://<web>/callback` and `https://<web>/reauth.html`, post-logout `https://<web>/` |

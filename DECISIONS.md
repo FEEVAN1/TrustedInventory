@@ -2591,7 +2591,7 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
 - **Resolution:**
   - `Storage:Provider = s3` selects an S3-compatible bucket (`Storage:S3:ServiceUrl`, `Bucket`, `AccessKey`, `SecretKey`, `Region`),
     with the same key rules as the file store (tenant id first, safe segments, TEN-005) and tenant-prefix deletion (LFC-004). With it,
-    the worker keeps audit checkpoint copies in a second bucket (`Audit:RetentionBucket`), written once per tenant and day like the
+    the worker keeps audit checkpoint copies in a second bucket (`Audit:RetentionS3`, which names its bucket and any credentials that differ), written once per tenant and day like the
     simulated folder; this is still not retention-locked storage (AUD-003, D06). The folder stores remain the default for Compose.
   - `Proxy:TrustForwardedHeaders` (off by default) applies `X-Forwarded-Proto` and `X-Forwarded-For`, using only the last hop (the one
     the proxy appends), so a caller cannot choose its own address. Turn it on only where the API is reachable solely through the proxy.
