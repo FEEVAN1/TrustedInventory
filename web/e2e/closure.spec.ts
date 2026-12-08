@@ -6,8 +6,8 @@ import { expect, test } from "@playwright/test";
 import { api, axeViolations, login, reauthenticate, token } from "./support";
 
 // The terms and privacy versions the signup page accepts (web/src/public.tsx); that module needs a browser, so they are repeated here.
-const TERMS_VERSION = "draft-2026-11";
-const PRIVACY_VERSION = "draft-2026-11";
+const TERMS_VERSION = "2026-12-08";
+const PRIVACY_VERSION = "2026-12-08";
 
 // One API token for the whole test: a new direct sign-in can wait half a minute for a fresh one-time-code window.
 let bob: string | null = null;

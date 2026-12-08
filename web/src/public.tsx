@@ -8,6 +8,7 @@ import { Brand, HeroArt, Icon } from "./brand";
 import { Empty, FailureView, useCommand } from "./ui";
 import { withBusy } from "./busy";
 import { InventoryLoader } from "./loader";
+import { PRIVACY_VERSION, PROVIDER, PROVIDER_REGISTRATION, TERMS_VERSION } from "./legal-versions";
 
 interface Amount { currency: string; minorUnits: number; exponent: number }
 interface PublicPlan {
@@ -17,9 +18,6 @@ interface PublicPlan {
 interface SignupAccepted { tenantId: string; provisioningJobId: string; status: string }
 interface ProvisioningJob { id: string; tenantId: string; status: "Pending" | "Provisioning" | "Ready" | "Failed"; currentStep: string | null; retryable: boolean; errorCode: string | null; readyAt: string | null }
 
-/** Shown to the person signing up and stored with their acceptance. The legal texts are a launch dependency the owner supplies. */
-export const TERMS_VERSION = "draft-2026-11";
-export const PRIVACY_VERSION = "draft-2026-11";
 const JOB_KEY = "ti.signup.job";
 
 const FEATURE_TEXT: Record<string, string> = {
@@ -103,13 +101,22 @@ export function PublicHeader() {
   );
 }
 
+/**
+ * A line under the footer saying which environment this is (DEC-125). Set at build time with VITE_ENVIRONMENT_NOTICE; `none` or an empty value
+ * hides it (production). Unset, it is the development wording, since local stacks bill against the labelled simulator.
+ */
+const NOTICE_SETTING: string = import.meta.env.VITE_ENVIRONMENT_NOTICE
+  ?? "Synthetic development environment: billing runs against a labelled simulator and no real goods or payments are involved.";
+const ENVIRONMENT_NOTICE = NOTICE_SETTING.trim() === "none" ? "" : NOTICE_SETTING.trim();
+
 export function PublicFooter() {
   return (
     <footer className="site-footer">
       <Brand />
       <p className="footer-contact">Questions? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> · <a href="/contact">Contact us</a></p>
-      <p className="muted">Synthetic development environment: billing runs against a labelled simulator and no real goods or payments are involved.</p>
-      <p className="copyright">&copy; {new Date().getFullYear()} Trusted Solution Ltd All Rights Reserved!</p>
+      <p className="footer-legal"><a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Notice</a></p>
+      {ENVIRONMENT_NOTICE && <p className="muted">{ENVIRONMENT_NOTICE}</p>}
+      <p className="copyright">&copy; {new Date().getFullYear()} {PROVIDER} ({PROVIDER_REGISTRATION}). All rights reserved.</p>
     </footer>
   );
 }
@@ -149,7 +156,7 @@ export function ContactPage() {
             <div>
               <p className="contact-label">Email</p>
               <p className="contact-address"><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
-              <p className="muted">Trusted Solution Ltd</p>
+              <p className="muted">{PROVIDER}</p>
             </div>
             <span className="contact-actions">
               <a className="button" href={`mailto:${CONTACT_EMAIL}`}>Write an email</a>
@@ -474,8 +481,8 @@ function SignupForm({ onAccepted }: { onAccepted: (a: SignupAccepted) => void })
           ))}
       </fieldset>
       <label className="inline"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-        I accept the terms of service (version {TERMS_VERSION}) and the privacy notice (version {PRIVACY_VERSION}).</label>
-      <p className="muted">These versions are drafts until the final texts are published; your acceptance is recorded with the version shown.</p>
+        I accept the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> (version {TERMS_VERSION}) and the{" "}
+        <a href="/privacy" target="_blank" rel="noopener">Privacy Notice</a> (version {PRIVACY_VERSION}) of {PROVIDER}.</label>
       <button type="submit" disabled={!ready || command.state === "sending"} aria-describedby={ready ? undefined : "signup-missing"}>Create the workspace</button>
       {!ready && <p id="signup-missing" className="hint">Still needed: {listOf(missing)}.</p>}
       {command.state === "sending" && <p role="status" className="muted">Sending… waiting for the server.</p>}

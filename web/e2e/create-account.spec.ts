@@ -74,7 +74,7 @@ test("a visitor creates an account with a confirmed email and an authenticator, 
   await expect(business).toBeVisible();
   await business.getByLabel("Business name").fill(`Synthetic New Owner ${run}`);
   await business.getByLabel("Workspace address").fill(`new-${run}`);
-  await business.getByLabel(/I accept the terms of service/).check();
+  await business.getByLabel(/I accept the Terms of Service/).check();
   await business.getByRole("button", { name: "Create the workspace" }).click();
   await expect(page.getByTestId("provisioned")).toHaveText("Your workspace is ready.", { timeout: 60_000 });
   await page.getByRole("button", { name: "Open the workspace" }).click();

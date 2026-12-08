@@ -548,3 +548,22 @@ h3 .lock { vertical-align: -1px; color: var(--muted); }
   .contact-actions > * { flex: 1 1 auto; }
   .contact-address { font-size: 1.15rem; }
 }
+
+/* Terms of Service and Privacy Notice (DEC-125): long-form reading width, a contents list, and tables that scroll on a phone. */
+.legal-page { max-width: 820px; margin: 0 auto; line-height: 1.6; }
+.legal-intro { padding: 1.5rem 0 0.5rem; }
+.legal-meta { margin: 0.25rem 0 1rem; color: var(--muted); font-size: 0.92rem; }
+.legal-toc { margin: 1rem 0 1.5rem; padding: 1rem 1.25rem; }
+.legal-toc h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+.legal-toc ol { margin: 0; padding-left: 1.4rem; columns: 2 260px; column-gap: 2rem; }
+.legal-toc li { margin: 0.15rem 0; break-inside: avoid; }
+.legal-section { scroll-margin-top: 1rem; }
+.legal-section h2 { margin: 1.75rem 0 0.5rem; font-size: 1.2rem; }
+.legal-section p, .legal-section li { overflow-wrap: anywhere; }
+.legal-section ul { padding-left: 1.3rem; }
+.legal-section li { margin: 0.3rem 0; }
+.legal-table-wrap { overflow-x: auto; margin: 0.5rem 0 1rem; }
+.legal-table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 0.94rem; }
+.legal-table th, .legal-table td { border: 1px solid var(--line); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.legal-table th { background: var(--accent-tint); }
+.site-footer .footer-legal a { margin: 0; }
