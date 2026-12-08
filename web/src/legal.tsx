@@ -16,12 +16,12 @@ function LegalPage({ id, eyebrow, title, version, intro, sections }: {
       <PublicHeader />
       <main className="public">
         <article aria-labelledby={id} className="legal-page">
-          <header className="legal-intro">
+          <div className="legal-intro">
             <p className="eyebrow">{eyebrow}</p>
             <h1 id={id}>{title}</h1>
             <p className="legal-meta">Version {version} · Effective {EFFECTIVE} · {PROVIDER} ({PROVIDER_REGISTRATION})</p>
             {intro}
-          </header>
+          </div>
           <nav aria-label={`${title} contents`} className="panel legal-toc">
             <h2>Contents</h2>
             <ol>{sections.map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.title}</a></li>)}</ol>
