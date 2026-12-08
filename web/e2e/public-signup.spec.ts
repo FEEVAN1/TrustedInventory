@@ -51,7 +51,9 @@ test("a visitor reads the product and plans, signs in and starts a workspace tha
   // The acceptance names the texts it records and links to them (DEC-125).
   await expect(form.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
   await expect(form.getByRole("link", { name: "Privacy Notice" })).toHaveAttribute("href", "/privacy");
-  await expect(form.getByText("(version 2026-12-08) and the Privacy Notice (version 2026-12-08) of Trusted Solutions Ltd", { exact: false })).toBeVisible();
+  // One sentence, with the versions it records described on the checkbox.
+  await expect(form.getByLabel("I accept the Terms of Service and the Privacy Notice of Trusted Solutions Ltd."))
+    .toHaveAccessibleDescription("Both version 2026-12-08 · each opens in a new tab");
   await form.getByLabel(/I accept the Terms of Service/).check();
   await form.getByRole("button", { name: "Create the workspace" }).click();
 

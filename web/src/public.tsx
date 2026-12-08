@@ -480,9 +480,17 @@ function SignupForm({ onAccepted }: { onAccepted: (a: SignupAccepted) => void })
               {p.trialDays > 0 && <span className="muted"> · {p.trialDays}-day trial if this business has not had one</span>}</label>
           ))}
       </fieldset>
-      <label className="inline"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-        I accept the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> (version {TERMS_VERSION}) and the{" "}
-        <a href="/privacy" target="_blank" rel="noopener">Privacy Notice</a> (version {PRIVACY_VERSION}) of {PROVIDER}.</label>
+      {/* One sentence in one text block: as direct children of the label (a flex row), the links broke the sentence into fragments. */}
+      <label className="consent">
+        <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} aria-describedby="consent-versions" />
+        <span className="consent-text">
+          <span>I accept the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and
+            the <a href="/privacy" target="_blank" rel="noopener">Privacy Notice</a> of {PROVIDER}.</span>
+          <span id="consent-versions" className="consent-meta">
+            {TERMS_VERSION === PRIVACY_VERSION ? `Both version ${TERMS_VERSION}` : `Terms version ${TERMS_VERSION} · Privacy Notice version ${PRIVACY_VERSION}`}
+            {" "}· each opens in a new tab</span>
+        </span>
+      </label>
       <button type="submit" disabled={!ready || command.state === "sending"} aria-describedby={ready ? undefined : "signup-missing"}>Create the workspace</button>
       {!ready && <p id="signup-missing" className="hint">Still needed: {listOf(missing)}.</p>}
       {command.state === "sending" && <p role="status" className="muted">Sending… waiting for the server.</p>}
