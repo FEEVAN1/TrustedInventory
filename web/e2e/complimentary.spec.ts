@@ -39,7 +39,7 @@ test("billing requests complimentary access, another operator approves it, and r
   const plans = await (await fetch(`${api}/api/v1/saas/plans?limit=50`)).json() as { items: { id: string }[] };
   const signUp = async (name: string, slug: string) => {
     const accepted = await asBob<{ tenantId: string; provisioningJobId: string }>("/saas/signup", { businessName: name, requestedSlug: slug,
-      billingCountry: "NG", planVersionId: plans.items[0]!.id, termsVersion: "draft-2026-11", privacyVersion: "draft-2026-11" });
+      billingCountry: "NG", planVersionId: plans.items[0]!.id, termsVersion: "2026-12-08", privacyVersion: "2026-12-08" });
     await expect.poll(async () => (await asBob<{ status: string }>(`/saas/provisioning/${accepted.provisioningJobId}`)).status, { timeout: 60_000 }).toBe("Ready");
     return { id: accepted.tenantId, name };
   };

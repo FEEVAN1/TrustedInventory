@@ -14,11 +14,11 @@ test("a visitor reads the product and plans, signs in and starts a workspace tha
   await expect(page.getByRole("heading", { level: 1, name: "Stock you can account for" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Medical goods" })).toBeVisible();
   // Every public page ends with the company footer.
-  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solution Ltd All Rights Reserved!");
+  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solutions Ltd (RC 9963230). All rights reserved.");
   found.push(...(await axeViolations(page, "product page")));
   await page.getByRole("link", { name: "Plans", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Plans" })).toBeVisible();
-  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solution Ltd All Rights Reserved!");
+  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solutions Ltd (RC 9963230). All rights reserved.");
   const plans = page.locator("div.cards > .panel");
   await expect(plans.first()).toBeVisible();
   // Each card ends with its button, then its price (or that none is published yet), small, at the foot of the card.
@@ -48,7 +48,11 @@ test("a visitor reads the product and plans, signs in and starts a workspace tha
   await expect(form.getByLabel("Billing country (ISO code)")).toHaveValue("NG");
   await expect(form.getByRole("button", { name: "Create the workspace" })).toBeDisabled(); // terms not accepted yet
   await expect(form.getByText("Still needed: acceptance of the terms.")).toBeVisible();
-  await form.getByLabel(/I accept the terms of service/).check();
+  // The acceptance names the texts it records and links to them (DEC-125).
+  await expect(form.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+  await expect(form.getByRole("link", { name: "Privacy Notice" })).toHaveAttribute("href", "/privacy");
+  await expect(form.getByText("(version 2026-12-08) and the Privacy Notice (version 2026-12-08) of Trusted Solutions Ltd", { exact: false })).toBeVisible();
+  await form.getByLabel(/I accept the Terms of Service/).check();
   await form.getByRole("button", { name: "Create the workspace" }).click();
 
   // Provisioning progress from the server, then the new workspace opens empty.

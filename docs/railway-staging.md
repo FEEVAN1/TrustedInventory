@@ -52,6 +52,7 @@ The owner enters the third-party keys (Resend, Paystack `sk_test_`) in the Railw
 | `Platform__SuperAdministratorSubjects__0` | api, worker | the owner's account id (see "Finding an account id") |
 | `Auth__Audience`, `Auth__ReauthAudiences__0/1` | api | `trustedinventory-api`, `trustedinventory-pwa` |
 | `VITE_API_URL`, `API_ORIGIN` | web | `https://api.staging.trustedinventory.com.ng` |
+| `VITE_ENVIRONMENT_NOTICE` | web | Footer line (DEC-125): "Staging environment: payments run in Paystack test mode and no real charges are made."; `none` hides it (production) |
 
 Rate limits, sign-up limits, export window and backup retention keep their production defaults on staging (no development overrides).
 

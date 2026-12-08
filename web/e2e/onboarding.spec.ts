@@ -7,8 +7,8 @@ import { expect, test } from "@playwright/test";
 import { api, axeViolations, login, token } from "./support";
 
 // The versions the signup page accepts (web/src/public.tsx needs a browser, so they are repeated here).
-const TERMS_VERSION = "draft-2026-11";
-const PRIVACY_VERSION = "draft-2026-11";
+const TERMS_VERSION = "2026-12-08";
+const PRIVACY_VERSION = "2026-12-08";
 const tokens = new Map<string, string>(); // one direct sign-in per user: a new one can wait half a minute for a fresh code window
 
 async function as<T>(user: string, base: "/api/v1" | "/platform/v1", path: string, body?: unknown, options: { ifMatch?: number; tenantId?: string } = {}): Promise<T> {

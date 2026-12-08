@@ -2606,3 +2606,23 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
 - **Evidence:** `S3StorageTests` (against Adobe S3Mock), `ResendApiMailTransportTests`, and the proxy cases in
   `PaystackTests.Paystack_webhooks_must_carry_an_HMAC_SHA512_of_the_exact_body_and_may_be_limited_to_Paystack_addresses`; the web image
   checked with a staging origin. Runbook: `docs/railway-staging.md`.
+
+## DEC-125 Terms of Service and Privacy Notice published; versions recorded at sign-up (section 29, ONB-002, D09)
+- **Status:** Adopted (owner decision, 8 Dec 2026: the service is provided by Trusted Solutions Ltd, RC 9963230; no legal adviser is
+  engaged for now, and the texts are to be used as final, not marked as drafts).
+- **Conflict:** sign-up asked people to accept terms and a privacy notice at version `draft-2026-11` (DEC-088), but no texts existed, so the
+  acceptance named documents nobody could read. The footer also misspelled the company and, on staging, said billing ran on the simulator.
+- **Resolution:** public pages `/terms` and `/privacy` (web/src/legal.tsx) with the provider, version and effective date, a contents list,
+  and the texts written for how the platform works: NGN subscriptions through Paystack with a 14-day trial and 7-day grace; cancellation at
+  the end of the paid period and no refunds for started periods except charges made in error; customer ownership of workspace data, with
+  us as processor for personal data in it; the 90-day export window, deletion, 35-day backups and safety holds (docs/tenant-offboarding.md);
+  medical features not a substitute for the customer's regulatory duties; Nigerian law and courts. The Privacy Notice follows the Nigeria
+  Data Protection Act 2023: controller identity, data collected, lawful bases, providers (Railway and Resend in the United States,
+  Paystack in Nigeria), transfers outside Nigeria, retention, security, 72-hour breach notification, data subject rights and complaints to
+  the NDPC, the one strictly necessary cookie. Version `2026-12-08` for both, in web/src/legal-versions.ts; the sign-up checkbox links to
+  both pages and shows the version it records. A changed text must change its version. The footer links both pages, names the company
+  and registration, and shows an environment notice set at build time (`VITE_ENVIRONMENT_NOTICE`; `none` hides it).
+- **Known limits:** the texts were not reviewed by a lawyer (owner's decision); the registered address is not stated; deleting an
+  individual account is by request to the contact address (no self-service yet).
+- **Evidence:** `web/e2e/legal.spec.ts` (both pages from the footer, version, contents, WCAG A and AA at both widths); `public-signup.spec.ts`
+  (the checkbox links and versions).

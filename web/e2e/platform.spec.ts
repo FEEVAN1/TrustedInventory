@@ -8,7 +8,7 @@ import { asOtherUser, axeViolations, login, platformSection } from "./support";
 
 async function openConsole(page: Page, user: string): Promise<void> {
   await page.goto("/platform");
-  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solution Ltd All Rights Reserved!");
+  await expect(page.getByRole("contentinfo")).toContainText("Trusted Solutions Ltd (RC 9963230). All rights reserved.");
   await login(page, user, () => page.getByRole("button", { name: "Sign in" }).click());
   await expect(page).toHaveURL(/\/platform$/);
   await expect(page.getByText("TrustedInventory platform")).toBeVisible();

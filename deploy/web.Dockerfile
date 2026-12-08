@@ -4,6 +4,9 @@
 FROM node:24.11.0-alpine AS build
 ARG VITE_API_URL=http://localhost:8081
 ENV VITE_API_URL=$VITE_API_URL
+# The footer line naming the environment (DEC-125); `none` hides it. Default: the local development wording.
+ARG VITE_ENVIRONMENT_NOTICE="Synthetic development environment: billing runs against a labelled simulator and no real goods or payments are involved."
+ENV VITE_ENVIRONMENT_NOTICE=$VITE_ENVIRONMENT_NOTICE
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
