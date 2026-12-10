@@ -2626,3 +2626,30 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
   individual account is by request to the contact address (no self-service yet).
 - **Evidence:** `web/e2e/legal.spec.ts` (both pages from the footer, version, contents, WCAG A and AA at both widths); `public-signup.spec.ts`
   (the checkbox links and versions).
+
+## DEC-126 About and help page for visitors (section 29, SAS-003)
+- **Status:** Adopted (owner request, 10 Dec 2026).
+- **Conflict:** none with a control. Visitors had the product page, plans and contact page, but nothing that listed what the product does
+  in full, compared the plans side by side or answered common questions before sign-up.
+- **Resolution:** a public `/about` page (web/src/about.tsx), linked as "About" in the public navbar and "About and help" in the footer:
+  who it is for; features in the same groups and screen names as the workspace menu; a comparison table of the published plans built from
+  the public plan list (features, limits, approved prices and trial days; no price or limit stated by the page itself, section 28); and
+  questions that open in place. The billing answers repeat the Terms of Service (DEC-125: 7-day grace, 90-day export window). On a phone
+  the table scrolls sideways with the row names held in place.
+- **Known limits:** the feature and question texts are maintained by hand; a change to a screen or to the Terms should update them.
+- **Evidence:** `web/e2e/about.spec.ts` (from the navbar, every menu group, one table column per published plan, a question opens, jump
+  links, WCAG A and AA at both widths).
+
+## DEC-127 Frequently asked questions page (section 29, SAS-003)
+- **Status:** Adopted (owner request, 10 Dec 2026).
+- **Conflict:** none with a control. The About page (DEC-126) answered ten questions; visitors needed a fuller explanation of what the
+  service does and how it works before signing up.
+- **Resolution:** a public `/faq` page (web/src/faq.tsx), linked as "FAQ" in the public navbar and footer and from the About page: 45
+  questions in 8 topics (the service, getting started, warehouse work, medical goods, team and security, plans and billing, data and
+  privacy, support), topic cards that jump to each topic, a search box that narrows and opens the matching questions and announces how many
+  match, and an address for each question (`/faq#scanner`) that opens it. The About page now shows eight of the same answers from the same
+  source. Answers describe only what the product does today; billing, data and privacy answers repeat the Terms of Service and the
+  Privacy Notice (DEC-125), and connecting other systems is answered as "write to us" rather than promising an integration.
+- **Known limits:** answers are maintained by hand; a change to a screen, the Terms or the Privacy Notice should update them.
+- **Evidence:** `web/e2e/faq.spec.ts` (from the navbar and footer, every topic, jump, open, search with match count and no-match text, a
+  question link, the About page link, WCAG A and AA at both widths).
