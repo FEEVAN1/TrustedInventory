@@ -18,7 +18,7 @@ RUN dotnet publish src/TrustedInventory.Api/TrustedInventory.Api.csproj -c Relea
  && dotnet publish src/TrustedInventory.Worker/TrustedInventory.Worker.csproj -c Release --no-restore -o /out/worker \
  && dotnet publish src/TrustedInventory.Migrator/TrustedInventory.Migrator.csproj -c Release --no-restore -o /out/migrator
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.5 AS api
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS api
 WORKDIR /app
 COPY --from=build /out/api ./
 # The simulated object store (DEC-061) is a named volume; Docker seeds an empty volume with this directory and its owner, so the
@@ -29,7 +29,7 @@ ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "TrustedInventory.Api.dll"]
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0.5 AS worker
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16 AS worker
 WORKDIR /app
 COPY --from=build /out/worker ./
 # The simulated object store (DEC-061) is a named volume; Docker seeds an empty volume with this directory and its owner, so the
@@ -40,7 +40,7 @@ RUN mkdir -p /data/retention-simulated && chown $APP_UID:$APP_UID /data/retentio
 USER $APP_UID
 ENTRYPOINT ["dotnet", "TrustedInventory.Worker.dll"]
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0.5 AS migrator
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16 AS migrator
 WORKDIR /app
 COPY --from=build /out/migrator ./
 USER $APP_UID

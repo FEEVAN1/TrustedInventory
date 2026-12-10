@@ -583,3 +583,81 @@ label.consent input[type="checkbox"] { flex: none; width: 1.25rem; height: 1.25r
 .consent-text { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .consent-text a { font-weight: 600; }
 .consent-meta { color: var(--muted); font-size: 0.85rem; }
+
+/* About and help (DEC-126): who it is for, features by menu group, a plan comparison table and questions that open in place. */
+.about-page { max-width: 1100px; margin: 0 auto; }
+.about-jump { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+.about-jump a { padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); text-decoration: none; font-weight: 600; }
+.about-jump a:hover, .about-jump a:focus-visible { border-color: var(--accent); background: var(--accent-tint); }
+.about-section { margin: 2.5rem 0; scroll-margin-top: 1rem; }
+.about-section > h2 { font-size: 1.6rem; text-align: center; margin: 0 0 0.4rem; }
+.about-section-lead { text-align: center; max-width: 40rem; margin: 0 auto 1.25rem; }
+.about-who { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.about-who h3 { margin: 0 0 0.35rem; font-size: 1.08rem; }
+.about-who p { margin: 0; color: var(--muted); }
+.about-areas { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.about-area { padding: 1.25rem; }
+.about-area-head { display: flex; gap: 0.85rem; align-items: flex-start; margin-bottom: 0.75rem; }
+.about-area-head h3 { margin: 0 0 0.2rem; font-size: 1.15rem; }
+.about-area-head p { margin: 0; font-size: 0.94rem; }
+.about-screens { margin: 0; display: grid; gap: 0.6rem; }
+.about-screens > div { border-top: 1px solid var(--line); padding-top: 0.55rem; }
+.about-screens dt { font-weight: 700; }
+.about-screens dd { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.94rem; }
+.about-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.about-table-wrap:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.about-table { width: 100%; min-width: 560px; border-collapse: collapse; margin: 0; }
+.about-table th, .about-table td { padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.about-table thead th { font-size: 1rem; text-align: center; }
+.about-table tbody td { text-align: center; }
+.about-table tbody th[scope="row"] { background: transparent; color: var(--fg); font-size: 0.94rem; font-weight: 600; }
+.about-table tr.group th { background: var(--accent-tint); color: var(--accent-strong); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.78rem; }
+.about-table .yes { color: var(--ok); font-weight: 700; }
+.about-table .yes::before { content: "✓ "; }
+.about-table .no { color: var(--muted); }
+.about-cta { justify-content: center; margin-top: 1.25rem; }
+.about-faq { display: grid; gap: 0.6rem; max-width: 820px; margin: 0 auto; }
+.about-faq details { padding: 0; margin: 0; }
+.about-faq summary { cursor: pointer; padding: 0.9rem 1.1rem; font-weight: 700; list-style-position: inside; }
+.about-faq summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: var(--radius); }
+.faq-answer { padding: 0 1.1rem 1rem; color: var(--muted); line-height: 1.6; }
+.faq-answer p { margin: 0; }
+.faq-answer p + p { margin-top: 0.5rem; }
+.about-contact { max-width: 820px; margin: 1.25rem auto 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.about-contact h3 { margin: 0 0 0.25rem; }
+.about-contact p { margin: 0; }
+@media (max-width: 700px) { .about-areas { grid-template-columns: 1fr; } }
+/* On a phone the comparison stays a table (the general rule above stacks tables into cards, which would lose the plan names): it scrolls
+   sideways with the row names held in place. */
+@media (max-width: 600px) {
+  .about-table { display: table; min-width: 520px; font-size: 0.85rem; }
+  .about-table thead { display: table-header-group; }
+  .about-table tbody { display: table-row-group; }
+  .about-table tr { display: table-row; background: none; border: 0; border-radius: 0; margin: 0; padding: 0; box-shadow: none; }
+  .about-table th, .about-table td { display: table-cell; padding: 0.5rem 0.55rem; border-bottom: 1px solid var(--line); }
+  .about-table tbody th[scope="row"], .about-table thead td { position: sticky; left: 0; z-index: 1; background: var(--panel); width: 9.5rem; min-width: 9.5rem;
+    box-shadow: 1px 0 0 var(--line); }
+  .about-table tr.group th span { position: sticky; left: 0.55rem; }
+}
+
+/* Frequently asked questions (DEC-127): a search box, topic cards that jump to each topic, and questions that open in place. */
+.faq-page { max-width: 880px; margin: 0 auto; }
+.faq-search { max-width: 560px; margin: 0 auto 1.5rem; }
+.faq-search label { font-weight: 700; }
+.faq-search input { width: 100%; margin-top: 0.35rem; font-size: 1.05rem; }
+.faq-search p { margin: 0.4rem 0 0; font-size: 0.9rem; }
+.faq-topics { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin-bottom: 1rem; }
+.faq-topics a { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.9rem 1rem; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); text-decoration: none; box-shadow: var(--shadow); }
+.faq-topics a span { color: var(--muted); font-size: 0.9rem; }
+.faq-topics a:hover, .faq-topics a:focus-visible { border-color: var(--accent); background: var(--accent-tint); }
+.faq-topic { margin: 2rem 0 0; scroll-margin-top: 1rem; }
+.faq-topic > h2 { font-size: 1.3rem; margin: 0 0 0.75rem; }
+.faq-list { display: grid; gap: 0.6rem; }
+.faq-item { padding: 0; margin: 0; scroll-margin-top: 1rem; }
+.faq-item summary { cursor: pointer; padding: 0.9rem 1.1rem; font-weight: 700; min-height: 44px; }
+.faq-item summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: var(--radius); }
+.faq-item[open] { border-color: var(--accent); }
+.faq-more { margin-top: 2rem; }
+.faq-more h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
+.faq-more-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }

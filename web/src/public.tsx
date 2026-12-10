@@ -10,8 +10,8 @@ import { withBusy } from "./busy";
 import { InventoryLoader } from "./loader";
 import { PRIVACY_VERSION, PROVIDER, PROVIDER_REGISTRATION, TERMS_VERSION } from "./legal-versions";
 
-interface Amount { currency: string; minorUnits: number; exponent: number }
-interface PublicPlan {
+export interface Amount { currency: string; minorUnits: number; exponent: number }
+export interface PublicPlan {
   id: string; planCode: string; version: number; name: string; status: string; features: string[]; limits: Record<string, number>; trialDays: number;
   prices: { id: string; amount: Amount; interval: string; displayApproved: boolean }[];
 }
@@ -20,18 +20,18 @@ interface ProvisioningJob { id: string; tenantId: string; status: "Pending" | "P
 
 const JOB_KEY = "ti.signup.job";
 
-const FEATURE_TEXT: Record<string, string> = {
+export const FEATURE_TEXT: Record<string, string> = {
   core_inventory: "Receiving, putaway, picking, dispatch, counts and adjustments",
   medical_storage: "Medical goods: quality release, recalls and lot traceability",
   telemetry: "Temperature devices and excursions",
   advanced_reporting: "Advanced reporting",
   service_api: "Service API access",
 };
-const LIMIT_TEXT: Record<string, string> = { active_seats: "Team seats", active_warehouses: "Warehouses", active_skus: "Active SKUs", active_devices: "Temperature devices", attachment_bytes: "Attachment storage" };
-const LIMIT_ORDER = ["active_seats", "active_warehouses", "active_skus", "active_devices", "attachment_bytes"];
+export const LIMIT_TEXT: Record<string, string> = { active_seats: "Team seats", active_warehouses: "Warehouses", active_skus: "Active SKUs", active_devices: "Temperature devices", attachment_bytes: "Attachment storage" };
+export const LIMIT_ORDER = ["active_seats", "active_warehouses", "active_skus", "active_devices", "attachment_bytes"];
 
 /** A limit as people read it: storage in GB or MB, counts with separators, zero as "Not included". */
-function limitValue(key: string, value: number): string {
+export function limitValue(key: string, value: number): string {
   if (value === 0) return "Not included";
   if (key === "attachment_bytes") {
     const gb = value / 1024 ** 3;
@@ -41,7 +41,7 @@ function limitValue(key: string, value: number): string {
 }
 
 /** Smallest plan first, by seats then SKUs, so the page reads from starter to largest. */
-const planSize = (p: PublicPlan) => (p.limits.active_seats ?? 0) * 1e9 + (p.limits.active_skus ?? 0);
+export const planSize = (p: PublicPlan) => (p.limits.active_seats ?? 0) * 1e9 + (p.limits.active_skus ?? 0);
 
 /** Reads a public route: no token, no tenant (listPlans is `security: []`). */
 async function publicGet<T>(path: string): Promise<T> {
@@ -60,7 +60,7 @@ async function publicFetch<T>(path: string): Promise<T> {
   throw new ApiError({ kind: "problem", problem: (body ?? { status: response.status, code: "UNKNOWN" }) as never });
 }
 
-function money(m: Amount): string {
+export function money(m: Amount): string {
   return `${m.currency} ${(m.minorUnits / 10 ** m.exponent).toFixed(m.exponent).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
 }
 
@@ -68,7 +68,7 @@ function money(m: Amount): string {
 const OpenSignup = createContext<((plan?: string) => void) | null>(null);
 
 /** A "Start a workspace" link: a real link to /signup (it works from other pages and in a new tab), opened in place on the product page. */
-function SignupLink({ plan, className, children }: { plan?: string; className?: string; children: ReactNode }) {
+export function SignupLink({ plan, className, children }: { plan?: string; className?: string; children: ReactNode }) {
   const open = useContext(OpenSignup);
   const href = plan ? `/signup?plan=${encodeURIComponent(plan)}` : "/signup";
   const click = (e: MouseEvent<HTMLAnchorElement>) => {
@@ -88,6 +88,8 @@ export function PublicHeader() {
     <header className="public-header">
       <Brand href="/" />
       <nav aria-label="Public">
+        <a href="/about">About</a>
+        <a href="/faq">FAQ</a>
         <a href="/plans">Plans</a>
         <SignupLink>Start a workspace</SignupLink>
         <a href="/contact">Contact</a>
@@ -114,7 +116,7 @@ export function PublicFooter() {
     <footer className="site-footer">
       <Brand />
       <p className="footer-contact">Questions? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> · <a href="/contact">Contact us</a></p>
-      <p className="footer-legal"><a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Notice</a></p>
+      <p className="footer-legal"><a href="/about">About and help</a> · <a href="/faq">FAQ</a> · <a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Notice</a></p>
       {ENVIRONMENT_NOTICE && <p className="muted">{ENVIRONMENT_NOTICE}</p>}
       <p className="copyright">&copy; {new Date().getFullYear()} {PROVIDER} ({PROVIDER_REGISTRATION}). All rights reserved.</p>
     </footer>
@@ -292,7 +294,7 @@ function Feature({ icon, title, children }: { icon: Parameters<typeof Icon>[0]["
   );
 }
 
-function usePlans(): [PublicPlan[] | null, Failure | null, () => void] {
+export function usePlans(): [PublicPlan[] | null, Failure | null, () => void] {
   const [plans, setPlans] = useState<PublicPlan[] | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [tick, setTick] = useState(0);

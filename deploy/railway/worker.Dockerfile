@@ -11,7 +11,7 @@ ENV CI=true
 RUN dotnet restore src/TrustedInventory.Worker/TrustedInventory.Worker.csproj --locked-mode
 RUN dotnet publish src/TrustedInventory.Worker/TrustedInventory.Worker.csproj -c Release --no-restore -o /out
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0.5
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16
 WORKDIR /app
 COPY --from=build /out ./
 USER $APP_UID

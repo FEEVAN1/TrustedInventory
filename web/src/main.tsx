@@ -14,6 +14,8 @@ import { PlatformConsole } from "./platform";
 import { PurchaseOrders } from "./purchasing";
 import { ContactPage, Landing, PublicPlans } from "./public";
 import { PrivacyPage, TermsPage } from "./legal";
+import { AboutPage } from "./about";
+import { FaqPage } from "./faq";
 import { AccountHome, ForgotPassword, Login, MyAccount, Register, ResetPassword, VerifyEmail } from "./identity";
 import { Brand } from "./brand";
 import { Loaded, ScreenBoundary, useLoad } from "./ui";
@@ -173,6 +175,8 @@ function App() {
   if (accountPage) return accountPage();
   // Public surfaces (section 29, SAS-003): the product page, plans and signup do not need a workspace; signup asks for sign-in itself.
   if (location.pathname === "/plans") return <PublicPlans />;
+  if (location.pathname === "/about") return <AboutPage />;
+  if (location.pathname === "/faq") return <FaqPage />;
   if (location.pathname === "/contact") return <ContactPage />;
   if (location.pathname === "/terms") return <TermsPage />;
   if (location.pathname === "/privacy") return <PrivacyPage />;
