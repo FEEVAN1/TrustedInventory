@@ -1,22 +1,26 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Lets a version below pin a package that only arrives transitively, so a patched version is used (GHSA-jhxf-6qff-p2jg). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <!-- Exact versions only. Packages are added in the milestone that first uses them (AGT-001). -->
   <ItemGroup>
     <!-- S3-compatible object store for hosted environments where the API and worker cannot share a disk (DEC-124). -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.4" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <!-- Transitive only (through the identity packages); pinned to the patched servicing release (GHSA-jhxf-6qff-p2jg, 10 Dec 2026). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- In-house identity (DEC-114): ASP.NET Core Identity stores and the OpenIddict authorization server. OpenIddict 7.8.0 is the newest
-         release that runs on EF Core 10.0.14 (7.9 needs 10.0.15). -->
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
+         release checked with this stack; it runs on EF Core 10.0.16 (.NET servicing 10.0.16, security advisories of 10 Dec 2026). -->
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="OpenIddict.AspNetCore" Version="7.8.0" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.8.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageVersion Include="Npgsql" Version="10.0.3" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <!-- Development only: Swagger UI over the hand-written contract docs/openapi.yaml (DEC-103). -->
@@ -24,7 +28,7 @@
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
