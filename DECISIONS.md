@@ -2653,3 +2653,25 @@ Owner-level launch decisions D01–D10 from spec section 21 remain open and are 
 - **Known limits:** answers are maintained by hand; a change to a screen, the Terms or the Privacy Notice should update them.
 - **Evidence:** `web/e2e/faq.spec.ts` (from the navbar and footer, every topic, jump, open, search with match count and no-match text, a
   question link, the About page link, WCAG A and AA at both widths).
+
+## DEC-128 Production on Railway with free trials only (M6, SOP-004, D06, D09)
+- **Status:** Adopted (owner decision, 10 Dec 2026: "free trials only, start building the production project").
+- **Conflict:** the owner wants customers on production that night, but live payments are not approved. Startup refuses live Paystack
+  keys and live checkout (DEC-040, DEC-068), and no Paystack test payment has been proven on staging. A production that offers checkout
+  with a test key or the simulator would hand out subscriptions without payment.
+- **Resolution:** a separate Railway project, `TrustedInventory Production`, with the staging layout (DEC-124). It has its own
+  database, buckets and newly generated secrets and identity keys, at https://trustedinventory.com.ng and
+  https://api.trustedinventory.com.ng. Billing is Paystack in test mode, and the catalog holds only the seeded plans priced in the test
+  currency XTS. Paystack supports only NGN, so checkout and plan changes refuse every price, and no payment can start. Each workspace gets
+  the plan's 14-day trial. No code changed. The rule that keeps this safe is operational: no NGN price is added in production until
+  live payments are approved. Only the Paystack test key and the Resend key are shared with staging, because they belong to the same
+  third-party accounts. The staging check also found staging's API without `Support:Contact`, so its public service status said "Not
+  configured". It was set on staging and production. Runbook: `docs/railway-production.md`.
+- **Known limits:** when a trial ends, the customer cannot pay and must contact support. The seeded plans are named "… (fixture)" until
+  the owner renames them (DEC-117). One API instance, Railway's volume as the only database copy, and no monitoring wired yet
+  (`docs/deployment-checklist.md`). Signed-in flows on production depend on the owner's account and are not yet exercised there. Medical
+  policies still need QA validation.
+- **Evidence:** CI passes on `5b6986c`, the commit production runs. The local browser suite (24 of 25 files; billing-workspace fails
+  only because the local database holds owner-approved NGN prices that the test assumes absent) and the approvals rerun pass.
+  On production, 11 Dec 2026: the About, FAQ, legal and Contact browser tests pass at both widths, and HTTPS, headers, CORS, token,
+  webhook and sign-in flow probes give the expected results (docs/railway-production.md).
