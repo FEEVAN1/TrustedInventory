@@ -10,7 +10,7 @@ production, and nothing in this file is a secret. Staging uses Paystack **test m
 | Railway project | `TrustedInventory Staging` (its one environment is named `production` by Railway; it is staging) |
 | Source | `FEEVAN1/TrustedInventory`, branch `main`: every merge rebuilds the services |
 
-`trustedinventory.com.ng` itself is not used by staging; it is kept for production.
+`trustedinventory.com.ng` itself is not used by staging; it is production (`docs/railway-production.md`, DEC-128).
 
 ## Services
 
@@ -51,6 +51,7 @@ The owner enters the third-party keys (Resend, Paystack `sk_test_`) in the Railw
 | `Billing__Provider=paystack`, `Billing__Paystack__SecretKey` | api (worker references the key) | Paystack **test** key, entered by the owner; startup refuses live keys |
 | `Platform__SuperAdministratorSubjects__0` | api, worker | the owner's account id (see "Finding an account id") |
 | `Auth__Audience`, `Auth__ReauthAudiences__0/1` | api | `trustedinventory-api`, `trustedinventory-pwa` |
+| `Support__Contact` | api | `hello@trusted.com.ng`, the address the public service status gives (without it: "Not configured") |
 | `VITE_API_URL`, `API_ORIGIN` | web | `https://api.staging.trustedinventory.com.ng` |
 | `VITE_ENVIRONMENT_NOTICE` | web | Footer line (DEC-125): "Staging environment: payments run in Paystack test mode and no real charges are made."; `none` hides it (production) |
 
